@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentStatusLabel, agentToolLabel, asPercent, isTerminalAgentStatus, plannerModeLabel } from './agent'
+import { agentStatusLabel, agentToolLabel, asMatchPercent, asPercent, isTerminalAgentStatus, plannerModeLabel } from './agent'
 
 describe('agent presentation', () => {
   it('does not disguise deterministic planning as LLM autonomy', () => {
@@ -14,5 +14,12 @@ describe('agent presentation', () => {
     expect(asPercent(0.875)).toBe('88%')
     expect(isTerminalAgentStatus('CANCELLED')).toBe(true)
     expect(isTerminalAgentStatus('RUNNING')).toBe(false)
+  })
+
+  it('formats ratio and percentage recommendation scores without inflating them', () => {
+    expect(asMatchPercent(0.78)).toBe('78%')
+    expect(asMatchPercent(78)).toBe('78%')
+    expect(asMatchPercent(1)).toBe('100%')
+    expect(asMatchPercent(undefined)).toBe('0%')
   })
 })

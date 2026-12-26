@@ -210,7 +210,7 @@ cd frontend && npm run build && npm test
 
 当前本地验收记录：
 
-- Java **10 项测试通过**；Agent **11 项测试通过**；前端 **4 项测试通过**，严格类型检查和生产构建通过。
+- Java **10 项测试通过**；Agent **11 项测试通过**；前端 **5 项测试通过**，严格类型检查和生产构建通过。
 - 真实 MySQL 数据验证：18 道美食构建 72 个知识分片，检索策略为 `HYBRID_BM25_VECTOR_RRF`。
 - 3 个真实 API 回归场景 **3/3 通过**；工具成功率和按计划计算的证据覆盖率均为 100%，报告见 [docs/agent-evaluation.json](docs/agent-evaluation.json)。
 - MCP stdio 真实子进程调用通过，浏览器已验证目标提交、节点执行、报告、来源和真实工具 JSON 轨迹。

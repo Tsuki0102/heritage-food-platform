@@ -33,5 +33,12 @@ export const agentToolLabel = (tool: string | null): string => {
 
 export const asPercent = (value: number | undefined): string => `${Math.round((value ?? 0) * 100)}%`
 
+// Recommendation providers may return either a 0–1 ratio or an already scaled 0–100 score.
+export const asMatchPercent = (value: number | undefined): string => {
+  const score = value ?? 0
+  const percent = score > 1 ? score : score * 100
+  return `${Math.round(Math.min(100, Math.max(0, percent)))}%`
+}
+
 export const isTerminalAgentStatus = (status: string): boolean =>
   ['COMPLETED', 'COMPLETED_WITH_GAPS', 'FAILED', 'CANCELLED'].includes(status)
