@@ -1,14 +1,15 @@
 # REST API 接口文档
 
-> 后端统一前缀 `/api`，成功时直接返回实体、列表、分页或 Map。业务异常使用对应 HTTP 状态和统一错误结构，不再一律返回 500。
-> 开发期通过 Vite 代理访问。受保护接口使用 `Authorization: Bearer <accessToken>`。
-> 管理端和商家端已启用服务端角色校验；部分 v1 用户域写接口仍待按资源归属收紧，不能将旧 `userId` 参数当作生产级授权。
+> Java 后端统一前缀 `/api`，成功时直接返回实体、列表、分页或 Map。业务异常使用对应 HTTP 状态和统一错误结构。
+> Agent 服务独立使用 `8090`，路径前缀 `/v1/agent`；前端开发环境通过 `/agent-api` 代理。
+> 受保护接口使用 `Authorization: Bearer <accessToken>`。管理端和商家端已启用服务端角色校验；部分 v1 用户域写接口仍待按资源归属收紧。
 
 ## 目录
 
 - [认证](#认证-auth)
 - [可信知识引擎](#可信知识引擎-v2knowledge)
 - [可解释推荐](#可解释推荐-v2recommendations)
+- [Agent 任务编排](#agent-任务编排-v1agent)
 - [AI 讲解](#ai-讲解)
 - [用户](#用户-user)
 - [非遗美食](#非遗美食-food)
@@ -90,6 +91,62 @@
 ```
 
 可选 `userId` 用于合并用户资料与收藏偏好。响应包含 `strategy=PREFERENCE_CONTENT_QUALITY_POPULARITY_MMR`、`profileSummary` 和 `items`；每项包含 `matchScore`、中文 `reasons` 及六维 `signals`。
+
+## Agent 任务编排 `/v1/agent`
+
+以下接口由 Python FastAPI 服务提供，默认地址 `http://127.0.0.1:8090`，不属于 Java `/api` 前缀。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/actuator/health` | 服务状态、版本、规划模式和 SQLite 检查点标识 |
+| GET | `/v1/agent/capabilities` | 状态图节点、四个只读工具及持久化/协议能力 |
+| POST | `/v1/agent/runs` | 创建任务，成功返回 202 和初始运行快照 |
+| GET | `/v1/agent/runs?limit=20` | 查询最近任务，`limit` 范围 1–50 |
+| GET | `/v1/agent/runs/{runId}` | 查询完整运行快照 |
+| POST | `/v1/agent/runs/{runId}/cancel` | 取消运行中任务 |
+| POST | `/v1/agent/runs/{runId}/resume` | 恢复已取消或失败任务 |
+
+### 创建任务
+
+```json
+{
+  "goal": "我喜欢麻辣，请推荐四川非遗美食，并介绍北京烤鸭工艺",
+  "context": {
+    "region": "四川",
+    "tastes": ["麻辣"],
+    "favoriteFoodIds": [],
+    "limit": 3
+  }
+}
+```
+
+`goal` 为 1–500 字符，`tastes` 最多 8 项，`limit` 为 1–8。活动任务达到 8 个时返回 429。
+
+### 运行快照字段
+
+| 字段 | 含义 |
+|---|---|
+| `runId` / `goal` / `context` | 运行 ID、原始目标和偏好上下文 |
+| `status` / `currentStep` | `QUEUED/RUNNING/CANCELLING/COMPLETED/COMPLETED_WITH_GAPS/CANCELLED/FAILED` 与当前节点 |
+| `plannerMode` | 规则规划、LLM 结构化规划或显式规则降级 |
+| `plan` | 各节点名称、工具、状态和起止时间 |
+| `events` | 可观察运行事件；模型降级会带 warning |
+| `traces` | 每次真实工具调用的输入、原始输出、状态和耗时 |
+| `answer` / `citations` / `recommendations` | 检索归纳、可映射来源和真实推荐结果 |
+| `verification` | 确定性证据审校结果及未满足需求 |
+| `metrics` | 工具成功率、计划证据覆盖率、引用数、推荐数和调用数 |
+| `report` | `EVIDENCE_ASSEMBLED_REPORT` 报告及生成/审校模式 |
+
+没有检索证据时不会伪造事实，最终状态为 `COMPLETED_WITH_GAPS`。运行快照中的证据覆盖率只针对当前计划，不是通用事实准确率。
+
+### MCP
+
+```bash
+cd agent-service
+python -m heritage_agent.mcp_server
+```
+
+MCP stdio 暴露 `search_heritage_knowledge`、`recommend_heritage_food`、`get_knowledge_graph`、`get_knowledge_stats` 四个只读工具。内部 Agent 默认直接调用 Java 工具网关，不宣称内部调用经过 MCP。
 
 ## AI 讲解
 

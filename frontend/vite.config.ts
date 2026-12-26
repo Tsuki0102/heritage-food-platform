@@ -9,7 +9,12 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': { target: 'http://localhost:8088', changeOrigin: true },
-      '/file': { target: 'http://localhost:8088', changeOrigin: true }
+      '/file': { target: 'http://localhost:8088', changeOrigin: true },
+      '/agent-api': {
+        target: 'http://127.0.0.1:8090',
+        changeOrigin: true,
+        rewrite: path => path.replace(/^\/agent-api/, '')
+      }
     }
   },
   build: {

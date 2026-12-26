@@ -16,6 +16,12 @@ const router = createRouter({
       meta: { title: '寻味智境 · 可信非遗知识引擎' }
     },
     {
+      path: '/agent',
+      name: 'agent',
+      component: () => import('../views/AgentConsoleView.vue'),
+      meta: { title: '非遗智研 Agent · 任务执行中心' }
+    },
+    {
       path: '/food/:id',
       name: 'foodDetail',
       component: () => import('../views/FoodDetail.vue')

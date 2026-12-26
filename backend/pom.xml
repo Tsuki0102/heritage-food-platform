@@ -13,9 +13,9 @@
 
     <groupId>com.heritage.food</groupId>
     <artifactId>heritage-food-backend</artifactId>
-    <version>2.0.0</version>
+    <version>3.0.0</version>
     <name>heritage-food-backend</name>
-    <description>Trusted heritage-food knowledge and explainable recommendation platform</description>
+    <description>Agent-ready trusted heritage knowledge and explainable recommendation platform</description>
 
     <properties>
         <java.version>21</java.version>

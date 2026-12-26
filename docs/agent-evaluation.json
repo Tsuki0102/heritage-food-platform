@@ -1,0 +1,100 @@
+{
+  "suite": "heritage-agent-live-regression",
+  "executedAt": "2026-12-26T10:19:48.242217+00:00",
+  "agentUrl": "http://127.0.0.1:8090",
+  "javaUrl": "http://127.0.0.1:8088",
+  "javaStatus": "UP",
+  "total": 3,
+  "passed": 3,
+  "passRate": 1.0,
+  "averageEvidenceCoverage": 1.0,
+  "averageToolSuccessRate": 1.0,
+  "methodology": "真实 Java API + 真实 Agent API；核对必需工具、来源实体、推荐实体与运行指标，不等同于通用事实准确率。",
+  "results": [
+    {
+      "name": "single_food_process_research",
+      "runId": "8605274517114cc785886e7128f12078",
+      "passed": true,
+      "checks": {
+        "completed": true,
+        "required_tools": true,
+        "citation": true,
+        "evidence_coverage": true,
+        "tool_success": true
+      },
+      "actualTools": [
+        "search_heritage_knowledge"
+      ],
+      "citations": [
+        "北京烤鸭"
+      ],
+      "recommendations": [],
+      "metrics": {
+        "toolSuccessRate": 1.0,
+        "evidenceCoverage": 1.0,
+        "citationCount": 1,
+        "recommendationCount": 0,
+        "toolCallCount": 1
+      }
+    },
+    {
+      "name": "history_and_ingredients_research",
+      "runId": "029b06185fd941198b3be06865da7ab0",
+      "passed": true,
+      "checks": {
+        "completed": true,
+        "required_tools": true,
+        "citation": true,
+        "evidence_coverage": true,
+        "tool_success": true
+      },
+      "actualTools": [
+        "search_heritage_knowledge"
+      ],
+      "citations": [
+        "东坡肉",
+        "东坡肉"
+      ],
+      "recommendations": [],
+      "metrics": {
+        "toolSuccessRate": 1.0,
+        "evidenceCoverage": 1.0,
+        "citationCount": 2,
+        "recommendationCount": 0,
+        "toolCallCount": 1
+      }
+    },
+    {
+      "name": "research_and_explainable_recommendation",
+      "runId": "5ce26b7098cb47db948c90f47dec5bac",
+      "passed": true,
+      "checks": {
+        "completed": true,
+        "required_tools": true,
+        "citation": true,
+        "evidence_coverage": true,
+        "tool_success": true,
+        "recommendation": true
+      },
+      "actualTools": [
+        "search_heritage_knowledge",
+        "recommend_heritage_food"
+      ],
+      "citations": [
+        "北京烤鸭"
+      ],
+      "recommendations": [
+        "四川火锅",
+        "重庆毛血旺",
+        "鸳鸯火锅"
+      ],
+      "metrics": {
+        "toolSuccessRate": 1.0,
+        "evidenceCoverage": 1.0,
+        "citationCount": 1,
+        "recommendationCount": 3,
+        "toolCallCount": 2
+      }
+    }
+  ]
+}

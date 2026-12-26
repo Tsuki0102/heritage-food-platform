@@ -75,8 +75,8 @@ management:
 info:
   app:
     name: 华韵味脉 · 非遗美食平台
-    version: 2.0.0
-    capabilities: trusted-rag,knowledge-graph,explainable-recommendation,jwt-rbac
+    version: 3.0.0
+    capabilities: trusted-rag,knowledge-graph,explainable-recommendation,jwt-rbac,langgraph-agent,mcp-tools
 
 logging:
   level:

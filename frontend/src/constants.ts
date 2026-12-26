@@ -56,5 +56,6 @@ export const ROUTES = {
   TIME_TIMELINE: '/time-timeline',
   SHOP: '/shop',
   CART: '/cart',
-  DISCOVER: '/discover'
+  DISCOVER: '/discover',
+  AGENT: '/agent'
 }

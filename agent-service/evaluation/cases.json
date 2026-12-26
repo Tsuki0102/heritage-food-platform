@@ -1,0 +1,27 @@
+[
+  {
+    "name": "single_food_process_research",
+    "goal": "北京烤鸭怎么制作？",
+    "context": {"region": "", "tastes": [], "favoriteFoodIds": [], "limit": 3},
+    "requiredTools": ["search_heritage_knowledge"],
+    "expectedCitation": "北京烤鸭",
+    "minimumEvidenceCoverage": 1.0
+  },
+  {
+    "name": "history_and_ingredients_research",
+    "goal": "东坡肉的起源与食材是什么？",
+    "context": {"region": "", "tastes": [], "favoriteFoodIds": [], "limit": 3},
+    "requiredTools": ["search_heritage_knowledge"],
+    "expectedCitation": "东坡肉",
+    "minimumEvidenceCoverage": 1.0
+  },
+  {
+    "name": "research_and_explainable_recommendation",
+    "goal": "我喜欢麻辣，请推荐四川非遗美食，并介绍北京烤鸭工艺",
+    "context": {"region": "四川", "tastes": ["麻辣"], "favoriteFoodIds": [], "limit": 3},
+    "requiredTools": ["search_heritage_knowledge", "recommend_heritage_food"],
+    "expectedCitation": "北京烤鸭",
+    "expectedRecommendation": "四川火锅",
+    "minimumEvidenceCoverage": 1.0
+  }
+]
