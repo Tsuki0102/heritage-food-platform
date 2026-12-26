@@ -29,7 +29,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useThemeStore, ThemeType } from '../stores/themeStore'
-import { ArrowDown, Sunny, Moon, Light } from '@element-plus/icons-vue'
+import { ArrowDown } from '@element-plus/icons-vue'
 
 const themeStore = useThemeStore()
 

@@ -1,172 +1,156 @@
-# 环境搭建与部署指南
+# v2.0 环境搭建与部署
 
 ## 1. 环境要求
 
-| 组件 | 版本 | 必需 |
+| 组件 | 推荐版本 | 必需 |
 |---|---|---|
-| JDK | 21+ | ✅ |
-| Maven | 3.6+ | ✅(或使用 IDE 内置) |
-| Node.js | 18+(推荐 20) | ✅ |
-| MySQL | 8.0+ | ✅ |
-| Redis / Elasticsearch | - | ❌ 当前版本未启用,无需安装 |
+| JDK | 21+ | 是 |
+| Maven | 3.9+ | 是 |
+| Node.js | 22+ | 是 |
+| MySQL | 8+ | 是 |
+| Redis / Elasticsearch / Docker | 未启用 | 否 |
 
 ## 2. 数据库初始化
 
-1. 创建数据库(项目脚本**不含建库语句**,需先手动建库):
+```sql
+CREATE DATABASE feiyi_food_platform DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+```
 
-   ```sql
-   CREATE DATABASE feiyi_food_platform DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-   ```
+```bash
+mysql -uroot -p feiyi_food_platform < sql/feiyi_food_platform.sql
+```
 
-2. 导入 [sql/feiyi_food_platform.sql](sql/feiyi_food_platform.sql)(31 张表 + 559 条演示数据):
+初始化脚本包含演示数据和已启用的演示账号。商家域及刷新令牌的部分表会在后端启动时幂等补建；完整新环境仍建议先导入脚本。
 
-   ```bash
-   mysql -uroot -p feiyi_food_platform < sql/feiyi_food_platform.sql
-   # 或使用 Navicat 等工具直接运行 SQL 文件
-   ```
+旧 v1 数据库如果所有演示用户均为停用状态，只启用需要体验的账号即可，不要批量修改真实用户：
 
-3. 商家域的部分表在**后端启动时会自动补建**(`CREATE TABLE IF NOT EXISTS`),因此即使导入旧版脚本也能跑通。
+```sql
+UPDATE tb_user SET status = 1 WHERE phone IN ('13800138000', '13800138002');
+UPDATE tb_user SET is_admin = 1 WHERE phone = '13800138000';
+```
 
-## 3. 后端配置
+## 3. 配置
 
-配置文件位于 `backend/src/main/resources/`:
+主配置：`backend/src/main/resources/application.yml`。
+本地私密配置：复制 `application-local.yml.example` 为 `application-local.yml`；该文件已被 Git 忽略。
 
-- **application.yml**:主配置(数据源、MyBatis-Plus、日志、DashScope、静态资源、上传目录)
-- **application-local.yml**:本地私密配置(**已加入 .gitignore,不会提交**),用于覆盖真实密钥;首次使用可复制 `application-local.yml.example` 模板
-
-### 3.1 关键配置项
-
-| 配置 | 默认值 | 说明 |
+| 环境变量 | 本地默认 | 生产要求 |
 |---|---|---|
-| `server.port` | `8088` | 后端端口,前端 Vite 代理指向此端口 |
-| `spring.datasource.url` | `jdbc:mysql://localhost:3306/feiyi_food_platform...` | 数据库地址 |
-| `spring.datasource.username` | `root`,可用环境变量 `MYSQL_USERNAME` 覆盖 | 数据库账号 |
-| `spring.datasource.password` | `123456`,可用环境变量 `MYSQL_PASSWORD` 覆盖 | 数据库密码 |
-| `dashscope.api-key` | 空,读取环境变量 `DASHSCOPE_API_KEY` 或 `application-local.yml` | 通义千问 Key |
-| `dashscope.model` | `qwen-turbo` | AI 模型 |
-| `app.upload-dir` | `${user.dir}/uploads` | 上传目录(后端运行目录下) |
-| `app.frontend-images-dir` | `${user.dir}/../frontend/public/images` | 前端图片素材目录(后端兜底映射 `/images/**`) |
+| `MYSQL_USERNAME` | `root` | 使用最小权限独立账号 |
+| `MYSQL_PASSWORD` | `123456` | 必须替换为强密码 |
+| `APP_JWT_SECRET` | 明确标注仅开发使用 | 至少 32 字节的独立随机密钥 |
+| `APP_JWT_ISSUER` | `heritage-food-platform` | 设置为服务标识 |
+| `AUTH_EXPOSE_DEV_CODE` | `true` | **必须为 false** |
+| `APP_AUTH_ADMIN_PHONE` | 演示管理员手机号 | 不依赖演示手机号，使用后台角色/is_admin |
+| `APP_CORS_ORIGINS` | 本地 3000/5173 | 仅填写真实前端 HTTPS 来源 |
+| `DASHSCOPE_API_KEY` | 空 | 可选；不配置则使用检索归纳 |
+| `DASHSCOPE_MODEL` | `qwen-plus` | 可选，按账号可用模型配置 |
 
-### 3.2 DashScope API Key 配置(二选一)
+PowerShell 示例：
 
-**方式 A:本地配置文件(推荐)**
-
-```bash
-cd backend/src/main/resources
-cp application-local.yml.example application-local.yml
-# 编辑 application-local.yml,填入你的 Key
+```powershell
+$env:MYSQL_PASSWORD = "your-strong-password"
+$env:APP_JWT_SECRET = "replace-with-a-random-secret-at-least-32-bytes"
+$env:AUTH_EXPOSE_DEV_CODE = "false"
+$env:APP_CORS_ORIGINS = "https://your-domain.com"
+$env:DASHSCOPE_API_KEY = "sk-your-key"  # 可选
 ```
 
-**方式 B:环境变量**
+## 4. 本地启动
 
-```bash
-# Windows PowerShell
-$env:DASHSCOPE_API_KEY = "sk-xxxx"
-
-# Git Bash / Linux
-export DASHSCOPE_API_KEY=sk-xxxx
-```
-
-> Key 在[阿里云百炼控制台](https://bailian.console.aliyun.com/)申请。未配置时仅 AI 讲解不可用,其余功能不受影响。
-> ⚠️ 早期版本曾将真实 Key 提交进 git 历史,如你克隆的是历史版本,请尽快在百炼控制台轮换 Key。
-
-## 4. 启动
-
-### 后端
+后端：
 
 ```bash
 cd backend
 mvn spring-boot:run
-# 或在 IDEA / VS Code 中直接运行 com.heritage.food.Application
 ```
 
-启动成功标志:控制台出现 `Tomcat started on port(s): 8088`,并打印商家表结构初始化日志。
-
-### 前端
+前端：
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-- 访问 http://localhost:3000;`vite.config.ts` 已配置 `host: 0.0.0.0`,同一局域网的手机可通过 `http://<本机IP>:3000` 访问
-- 代理规则:`/api`、`/file` → `http://localhost:8088`
+- 前端：`http://localhost:3000`
+- 寻味智境：`http://localhost:3000/discover`
+- 后端健康检查：`http://localhost:8088/actuator/health`
+- 指标：`http://localhost:8088/actuator/prometheus`
 
-### 演示账号
+本地开发时验证码会显示并自动填入。管理员演示手机号 `13800138000`，普通用户 `13800138002`。
 
-见 [README 快速开始](../README.md#4-演示账号)。
-
-## 5. 生产部署(参考)
-
-### 5.1 构建
+## 5. 生产构建
 
 ```bash
-# 后端
 cd backend
-mvn clean package -DskipTests
-# 产物: target/heritage-food-backend-1.0-SNAPSHOT.jar(jar 名取自 pom 的 artifactId)
+mvn clean package
+# target/heritage-food-backend-2.0.0.jar
 
-# 前端
-cd frontend
+cd ../frontend
+npm ci
 npm run build
-# 产物: dist/
+npm test
+# dist/
 ```
 
-### 5.2 启动后端
+启动后端：
 
 ```bash
-DASHSCOPE_API_KEY=sk-xxxx \
-MYSQL_USERNAME=heritage \
-MYSQL_PASSWORD='强密码' \
-nohup java -jar heritage-food-backend-1.0-SNAPSHOT.jar > backend.log 2>&1 &
+java -jar target/heritage-food-backend-2.0.0.jar
 ```
 
-> 生产环境建议为应用创建独立 MySQL 账号,替换默认 root。
+生产启动前应确认：
 
-### 5.3 Nginx 参考配置
+- 已替换数据库密码与 JWT 密钥。
+- `AUTH_EXPOSE_DEV_CODE=false`，并已接入真实短信发送服务。
+- CORS 仅包含正式前端来源，管理账号来自服务端角色。
+- 不公开上传目录中的敏感文件，限制上传类型和大小。
+- 按需限制 Actuator 的网络暴露范围，并配置 Prometheus 采集权限。
+- 旧 v1 用户域写接口完成资源归属改造后再对外开放完整业务。
+
+## 6. Nginx 参考
 
 ```nginx
 server {
     listen 80;
     server_name your-domain.com;
 
-    # 前端静态资源
     root /opt/heritage/frontend/dist;
     index index.html;
+
     location / {
-        try_files $uri $uri/ /index.html;   # history 路由回退
+        try_files $uri $uri/ /index.html;
     }
 
-    # 后端接口
     location /api/ {
         proxy_pass http://127.0.0.1:8088;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        client_max_body_size 20m;           # 文件上传
+        proxy_set_header X-Forwarded-Proto $scheme;
+        client_max_body_size 10m;
     }
 
-    # 上传文件与图片素材
-    location /file/ {
+    location ~ ^/(file|uploads|images)/ {
         proxy_pass http://127.0.0.1:8088;
-    }
-    location /uploads/ {
-        proxy_pass http://127.0.0.1:8088;
-    }
-    location /images/ {
-        proxy_pass http://127.0.0.1:8088;   # 或直接 alias 到前端 public/images
     }
 }
 ```
 
-## 6. 常见问题(FAQ)
+正式域名应启用 HTTPS；上述 `listen 80` 仅展示路由结构。
 
-| 现象 | 原因与处理 |
+## 7. 健康检查与故障定位
+
+| 现象 | 检查 |
 |---|---|
-| 前端请求全部报"服务器无响应" | 后端未启动或端口非 8088;检查 `vite.config.ts` 代理目标与后端 `server.port` 一致 |
-| 页面空白/刷新 404 | 部署时未配置 history 路由回退(见 Nginx `try_files`) |
-| 图片 404 | 演示图片路径 `/images/**` 依赖前端 `public/images`;`/uploads/**`、`/file/**` 依赖后端 `uploads/` 目录,确认相应目录存在且有素材 |
-| AI 讲解报 500 | 未配置 `DASHSCOPE_API_KEY`,或 Key 失效/欠费;按 §3.2 配置 |
-| 上传失败 | `app.upload-dir` 不可写;Windows 下注意 `${user.dir}` 为后端进程工作目录 |
-| 数据库连接失败 | 确认 MySQL 8.0+ 已启动、`feiyi_food_platform` 库已导入;账号密码可用环境变量覆盖 |
-| 手机访问不了 dev 页面 | 确认防火墙放行 3000 端口,且手机与电脑在同一网段 |
+| 启动报数据库连接失败 | MySQL 是否启动、库是否导入、账号权限和环境变量 |
+| 页面空白/刷新 404 | Nginx `try_files` history 回退 |
+| 登录提示验证码错误 | 是否超过 5 分钟、60 秒冷却或 5 次错误上限 |
+| 刷新令牌返回 401 | 令牌是否已旋转、撤销或过期；客户端是否错误重放旧值 |
+| 管理接口 401/403 | 401 检查 Bearer，403 检查用户启用角色 |
+| 回答显示检索归纳 | 未配置模型 Key；这是设计的可离线降级，不是故障 |
+| 模型异常后降级 | 检查 DashScope Key、模型权限、网络与超时；来源检索仍可使用 |
+| CSV 中文乱码 | 使用带 BOM 的 v2 导出，不要用旧空字节导出接口 |
+| 图片 404 | 前端 `public/images` 与后端 `uploads/` 是否存在且可访问 |
+
+日志和错误响应都带 traceId，可用于关联同一次请求。生产日志中不要记录 JWT、验证码、API Key 或数据库密码。

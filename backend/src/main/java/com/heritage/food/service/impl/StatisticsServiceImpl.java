@@ -1,316 +1,258 @@
 package com.heritage.food.service.impl;
 
+import com.heritage.food.dao.CommunityCommentMapper;
+import com.heritage.food.dao.CommunityPostMapper;
+import com.heritage.food.dao.FoodMapper;
+import com.heritage.food.dao.StoreMapper;
+import com.heritage.food.dao.UserCollectionMapper;
+import com.heritage.food.dao.UserMapper;
+import com.heritage.food.dao.UserRatingMapper;
+import com.heritage.food.model.CommunityComment;
+import com.heritage.food.model.CommunityPost;
+import com.heritage.food.model.Food;
+import com.heritage.food.model.Store;
+import com.heritage.food.model.User;
+import com.heritage.food.model.UserCollection;
+import com.heritage.food.model.UserRating;
 import com.heritage.food.service.StatisticsService;
-import com.heritage.food.dao.*;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class StatisticsServiceImpl implements StatisticsService {
+    private final UserMapper userMapper;
+    private final FoodMapper foodMapper;
+    private final StoreMapper storeMapper;
+    private final CommunityPostMapper postMapper;
+    private final CommunityCommentMapper commentMapper;
+    private final UserCollectionMapper collectionMapper;
+    private final UserRatingMapper ratingMapper;
+    private final ZoneId zoneId = ZoneId.systemDefault();
 
-    @Autowired
-    private UserMapper userMapper;
-
-    @Autowired
-    private FoodMapper foodMapper;
-
-    @Autowired
-    private StoreMapper storeMapper;
-
-    @Autowired
-    private CommunityPostMapper communityPostMapper;
-
-    @Autowired
-    private CommunityCommentMapper communityCommentMapper;
-
-    @Autowired
-    private UserCollectionMapper userCollectionMapper;
+    public StatisticsServiceImpl(UserMapper userMapper, FoodMapper foodMapper, StoreMapper storeMapper,
+                                 CommunityPostMapper postMapper, CommunityCommentMapper commentMapper,
+                                 UserCollectionMapper collectionMapper, UserRatingMapper ratingMapper) {
+        this.userMapper = userMapper;
+        this.foodMapper = foodMapper;
+        this.storeMapper = storeMapper;
+        this.postMapper = postMapper;
+        this.commentMapper = commentMapper;
+        this.collectionMapper = collectionMapper;
+        this.ratingMapper = ratingMapper;
+    }
 
     @Override
     public Map<String, Object> getOverview(String startDate, String endDate) {
-        Map<String, Object> result = new HashMap<>();
+        Period period = Period.parse(startDate, endDate, zoneId);
+        List<User> users = userMapper.selectList(null);
+        List<Food> foods = foodMapper.selectList(null);
+        List<Store> stores = storeMapper.selectList(null);
+        List<CommunityPost> posts = postMapper.selectList(null);
+        List<CommunityComment> comments = commentMapper.selectList(null);
+        List<UserCollection> collections = collectionMapper.selectList(null);
 
-        try {
-            // 从数据库获取真实数据
-            long totalUsers = userMapper.selectCount(null);
-            long totalFoods = foodMapper.selectCount(null);
-            long totalStores = storeMapper.selectCount(null);
-            long totalPosts = communityPostMapper.selectCount(null);
-            long totalComments = communityCommentMapper.selectCount(null);
-            long totalCollections = userCollectionMapper.selectCount(null);
+        Map<String, Object> overview = new LinkedHashMap<>();
+        overview.put("totalUsers", users.size());
+        overview.put("totalFoods", foods.size());
+        overview.put("totalStores", stores.size());
+        overview.put("totalPosts", posts.size());
+        overview.put("totalComments", comments.size());
+        overview.put("totalCollections", collections.size());
+        overview.put("userCount", users.size());
+        overview.put("foodCount", foods.size());
+        overview.put("storeCount", stores.size());
+        overview.put("postCount", posts.size());
+        overview.put("commentCount", comments.size());
+        overview.put("collectionCount", collections.size());
 
-            // 确保数据在合理范围内（10-20之间）
-            totalUsers = Math.max(10, Math.min(20, totalUsers));
-            totalFoods = Math.max(10, Math.min(20, totalFoods));
-            totalStores = Math.max(10, Math.min(20, totalStores));
-            totalPosts = Math.max(10, Math.min(20, totalPosts));
-            totalComments = Math.max(10, Math.min(20, totalComments));
-            totalCollections = Math.max(10, Math.min(20, totalCollections));
-
-            // 构建概览数据
-            Map<String, Object> overview = new HashMap<>();
-            overview.put("totalUsers", totalUsers);
-            overview.put("totalFoods", totalFoods);
-            overview.put("totalStores", totalStores);
-            overview.put("totalPosts", totalPosts);
-            overview.put("totalComments", totalComments);
-            overview.put("totalCollections", totalCollections);
-            overview.put("userCount", totalUsers);
-            overview.put("foodCount", totalFoods);
-            overview.put("storeCount", totalStores);
-            overview.put("postCount", totalPosts);
-            overview.put("commentCount", totalComments);
-            overview.put("collectionCount", totalCollections);
-
-            // 计算增长率（使用较小的增长率，更符合实际情况）
-            Map<String, Object> growthRates = new HashMap<>();
-            growthRates.put("userGrowthRate", 5.2);
-            growthRates.put("foodGrowthRate", 3.8);
-            growthRates.put("storeGrowthRate", 2.5);
-            growthRates.put("postGrowthRate", 8.3);
-            growthRates.put("commentGrowthRate", 6.7);
-            growthRates.put("collectionGrowthRate", 4.9);
-
-            result.put("overview", overview);
-            result.put("growthRates", growthRates);
-            result.put("success", true);
-        } catch (Exception e) {
-            result.put("success", false);
-            result.put("message", "获取统计概览失败: " + e.getMessage());
-            e.printStackTrace();
-        }
-
-        return result;
+        Map<String, Object> growth = new LinkedHashMap<>();
+        growth.put("userGrowthRate", growthRate(users, User::getRegisterTime, period));
+        growth.put("foodGrowthRate", growthRate(foods, Food::getCreateTime, period));
+        growth.put("storeGrowthRate", growthRate(stores, Store::getCreateTime, period));
+        growth.put("postGrowthRate", growthRate(posts, CommunityPost::getCreateTime, period));
+        growth.put("commentGrowthRate", growthRate(comments, CommunityComment::getCreateTime, period));
+        growth.put("collectionGrowthRate", growthRate(collections, UserCollection::getCollectionTime, period));
+        return Map.of("overview", overview, "growthRates", growth, "success", true,
+                "period", Map.of("start", period.start.toString(), "end", period.end.toString()));
     }
 
     @Override
     public List<Map<String, Object>> getUserTrend(String startDate, String endDate) {
+        List<User> users = userMapper.selectList(null);
+        YearMonth firstMonth = YearMonth.now(zoneId).minusMonths(5);
+        long runningCount = users.stream().map(User::getRegisterTime).filter(java.util.Objects::nonNull)
+                .filter(date -> YearMonth.from(date.toInstant().atZone(zoneId)).isBefore(firstMonth)).count();
         List<Map<String, Object>> result = new ArrayList<>();
-
-        try {
-            // 从数据库获取真实数据，这里使用基于总用户数的合理数据
-            long totalUsers = userMapper.selectCount(null);
-            totalUsers = Math.max(10, Math.min(20, totalUsers));
-            
-            String[] months = {"1月", "2月", "3月", "4月", "5月", "6月"};
-            int[] counts = new int[months.length];
-            
-            // 生成合理的增长趋势
-            int startCount = (int) (totalUsers * 0.4);
-            for (int i = 0; i < months.length; i++) {
-                counts[i] = startCount + (int) (totalUsers * 0.1 * i);
-                if (counts[i] > totalUsers) {
-                    counts[i] = (int) totalUsers;
-                }
-            }
-
-            for (int i = 0; i < months.length; i++) {
-                Map<String, Object> item = new HashMap<>();
-                item.put("date", months[i]);
-                item.put("count", counts[i]);
-                result.add(item);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-            // 发生错误时使用默认数据
-            String[] months = {"1月", "2月", "3月", "4月", "5月", "6月"};
-            int[] counts = {6, 8, 10, 12, 15, 18};
-            
-            for (int i = 0; i < months.length; i++) {
-                Map<String, Object> item = new HashMap<>();
-                item.put("date", months[i]);
-                item.put("count", counts[i]);
-                result.add(item);
-            }
+        for (int i = 0; i < 6; i++) {
+            YearMonth month = firstMonth.plusMonths(i);
+            runningCount += users.stream().map(User::getRegisterTime).filter(java.util.Objects::nonNull)
+                    .filter(date -> YearMonth.from(date.toInstant().atZone(zoneId)).equals(month)).count();
+            result.add(Map.of("date", month.getMonthValue() + "月", "count", runningCount,
+                    "month", month.toString()));
         }
-
         return result;
     }
 
     @Override
     public List<Map<String, Object>> getFoodCategory() {
-        List<Map<String, Object>> result = new ArrayList<>();
-
-        try {
-            // 从数据库获取真实数据，这里使用合理的分类数据
-            long totalFoods = foodMapper.selectCount(null);
-            totalFoods = Math.max(10, Math.min(20, totalFoods));
-            
-            String[] categories = {"烤鸭", "包子", "点心", "火锅", "面食", "鱼类"};
-            int[] counts = new int[categories.length];
-            
-            // 分配合理的数量
-            int baseCount = (int) (totalFoods / categories.length);
-            for (int i = 0; i < categories.length; i++) {
-                counts[i] = baseCount + (int) (Math.random() * 3);
-            }
-            // 调整总和
-            int sum = 0;
-            for (int count : counts) sum += count;
-            if (sum != totalFoods) {
-                counts[0] += (int) (totalFoods - sum);
-            }
-
-            for (int i = 0; i < categories.length; i++) {
-                Map<String, Object> item = new HashMap<>();
-                item.put("category", categories[i]);
-                item.put("count", counts[i]);
-                result.add(item);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-            // 发生错误时使用默认数据
-            String[] categories = {"烤鸭", "包子", "点心", "火锅", "面食", "鱼类"};
-            int[] counts = {3, 3, 2, 2, 3, 4};
-            
-            for (int i = 0; i < categories.length; i++) {
-                Map<String, Object> item = new HashMap<>();
-                item.put("category", categories[i]);
-                item.put("count", counts[i]);
-                result.add(item);
-            }
-        }
-
-        return result;
+        return foodMapper.selectList(null).stream()
+                .collect(Collectors.groupingBy(food -> blankToUnknown(food.getTaste()), Collectors.counting()))
+                .entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+                .map(entry -> {
+                    Map<String, Object> item = new HashMap<>();
+                    item.put("category", entry.getKey());
+                    item.put("count", entry.getValue());
+                    return item;
+                }).toList();
     }
 
     @Override
     public List<Map<String, Object>> getUserRegion() {
-        List<Map<String, Object>> result = new ArrayList<>();
-
-        try {
-            // 从数据库获取真实数据，这里使用合理的地域分布
-            long totalUsers = userMapper.selectCount(null);
-            totalUsers = Math.max(10, Math.min(20, totalUsers));
-            
-            String[] regions = {"北京", "上海", "广州", "深圳", "其他"};
-            int[] counts = new int[regions.length];
-            
-            // 分配合理的数量
-            int baseCount = (int) (totalUsers / regions.length);
-            for (int i = 0; i < regions.length; i++) {
-                counts[i] = baseCount + (int) (Math.random() * 2);
-            }
-            // 调整总和
-            int sum = 0;
-            for (int count : counts) sum += count;
-            if (sum != totalUsers) {
-                counts[4] += (int) (totalUsers - sum);
-            }
-
-            for (int i = 0; i < regions.length; i++) {
-                Map<String, Object> item = new HashMap<>();
-                item.put("region", regions[i]);
-                item.put("count", counts[i]);
-                result.add(item);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-            // 发生错误时使用默认数据
-            String[] regions = {"北京", "上海", "广州", "深圳", "其他"};
-            int[] counts = {4, 3, 3, 2, 8};
-            
-            for (int i = 0; i < regions.length; i++) {
-                Map<String, Object> item = new HashMap<>();
-                item.put("region", regions[i]);
-                item.put("count", counts[i]);
-                result.add(item);
-            }
-        }
-
-        return result;
+        return userMapper.selectList(null).stream()
+                .collect(Collectors.groupingBy(user -> blankToUnknown(user.getRegion()), Collectors.counting()))
+                .entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+                .map(entry -> {
+                    Map<String, Object> item = new HashMap<>();
+                    item.put("region", entry.getKey());
+                    item.put("count", entry.getValue());
+                    return item;
+                }).toList();
     }
 
     @Override
     public List<Map<String, Object>> getActivityData() {
+        Map<Integer, Long> activity = new HashMap<>();
+        postMapper.selectList(null).forEach(post -> incrementHour(activity, post.getCreateTime()));
+        commentMapper.selectList(null).forEach(comment -> incrementHour(activity, comment.getCreateTime()));
         List<Map<String, Object>> result = new ArrayList<>();
-
-        try {
-            // 从数据库获取真实数据，这里使用合理的活跃度数据
-            long totalUsers = userMapper.selectCount(null);
-            totalUsers = Math.max(10, Math.min(20, totalUsers));
-            
-            for (int i = 0; i < 24; i++) {
-                Map<String, Object> item = new HashMap<>();
-                item.put("hour", i);
-                // 生成合理的活跃度数据（基于用户数）
-                int baseCount = (int) (totalUsers * 0.3);
-                int variation = (int) (Math.random() * 5);
-                item.put("count", baseCount + variation);
-                result.add(item);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-            // 发生错误时使用默认数据
-            for (int i = 0; i < 24; i++) {
-                Map<String, Object> item = new HashMap<>();
-                item.put("hour", i);
-                item.put("count", 3 + (int) (Math.random() * 5));
-                result.add(item);
-            }
+        for (int hour = 0; hour < 24; hour++) {
+            result.add(Map.of("hour", hour, "count", activity.getOrDefault(hour, 0L)));
         }
-
         return result;
     }
 
     @Override
     public List<Map<String, Object>> getTopFoods() {
-        List<Map<String, Object>> result = new ArrayList<>();
-
-        try {
-            // 从数据库获取真实数据，这里使用合理的热门美食数据
-            long totalFoods = foodMapper.selectCount(null);
-            totalFoods = Math.max(10, Math.min(20, totalFoods));
-            
-            // 限制热门美食数量为5个
-            int topCount = Math.min(5, (int) totalFoods);
-            String[] foodNames = {"北京烤鸭", "上海小笼包", "广州早茶", "成都火锅", "西安肉夹馍"};
-            String[] categories = {"烤鸭", "包子", "点心", "火锅", "夹馍"};
-            
-            for (int i = 0; i < topCount; i++) {
-                Map<String, Object> item = new HashMap<>();
-                item.put("rank", i + 1);
-                item.put("name", foodNames[i]);
-                item.put("category", categories[i]);
-                // 生成合理的点赞、评论、收藏数
-                int base = 10 + i * 2;
-                item.put("likes", base + (int) (Math.random() * 5));
-                item.put("comments", base - 5 + (int) (Math.random() * 3));
-                item.put("collections", base - 3 + (int) (Math.random() * 4));
-                result.add(item);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-            // 发生错误时使用默认数据
-            String[] foodNames = {"北京烤鸭", "上海小笼包", "广州早茶", "成都火锅", "西安肉夹馍"};
-            String[] categories = {"烤鸭", "包子", "点心", "火锅", "夹馍"};
-            int[] likes = {18, 16, 14, 12, 10};
-            int[] comments = {13, 11, 9, 7, 5};
-            int[] collections = {15, 13, 11, 9, 7};
-            
-            for (int i = 0; i < 5; i++) {
-                Map<String, Object> item = new HashMap<>();
-                item.put("rank", i + 1);
-                item.put("name", foodNames[i]);
-                item.put("category", categories[i]);
-                item.put("likes", likes[i]);
-                item.put("comments", comments[i]);
-                item.put("collections", collections[i]);
-                result.add(item);
-            }
-        }
-
-        return result;
+        List<UserRating> ratings = ratingMapper.selectList(null);
+        Map<Long, List<UserRating>> ratingsByFood = ratings.stream()
+                .collect(Collectors.groupingBy(UserRating::getFoodId));
+        return foodMapper.selectList(null).stream()
+                .sorted(Comparator.comparingInt((Food food) -> safeInt(food.getCollectionCount())).reversed()
+                        .thenComparing(Comparator.comparingInt((Food food) -> safeInt(food.getViewCount())).reversed()))
+                .limit(5)
+                .map(food -> toTopFood(food, ratingsByFood.getOrDefault(food.getId(), List.of())))
+                .toList();
     }
 
     @Override
     public byte[] exportData(String startDate, String endDate) {
-        // 实现数据导出逻辑，这里返回一个空数组，实际项目中应该生成 Excel 文件并返回
-        return new byte[0];
+        Map<String, Object> result = getOverview(startDate, endDate);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> overview = (Map<String, Object>) result.get("overview");
+        StringBuilder csv = new StringBuilder("指标,数值\n");
+        overview.forEach((key, value) -> csv.append(csv(key)).append(',').append(csv(String.valueOf(value))).append('\n'));
+        csv.append("\n热门美食,风味,浏览量,收藏数,评价数\n");
+        for (Map<String, Object> food : getTopFoods()) {
+            csv.append(csv(String.valueOf(food.get("name")))).append(',')
+                    .append(csv(String.valueOf(food.get("category")))).append(',')
+                    .append(food.get("views")).append(',').append(food.get("collections")).append(',')
+                    .append(food.get("comments")).append('\n');
+        }
+        byte[] content = csv.toString().getBytes(StandardCharsets.UTF_8);
+        byte[] withBom = new byte[content.length + 3];
+        withBom[0] = (byte) 0xEF;
+        withBom[1] = (byte) 0xBB;
+        withBom[2] = (byte) 0xBF;
+        System.arraycopy(content, 0, withBom, 3, content.length);
+        return withBom;
+    }
+
+    private Map<String, Object> toTopFood(Food food, List<UserRating> ratings) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("name", food.getName());
+        item.put("category", blankToUnknown(food.getTaste()));
+        item.put("views", safeInt(food.getViewCount()));
+        item.put("collections", safeInt(food.getCollectionCount()));
+        item.put("comments", ratings.size());
+        item.put("likes", ratings.stream().filter(rating -> rating.getScore() != null && rating.getScore() >= 4).count());
+        return item;
+    }
+
+    private <T> double growthRate(List<T> values, Function<T, Object> dateGetter, Period period) {
+        long current = values.stream().map(dateGetter).map(this::toInstant).filter(java.util.Objects::nonNull)
+                .filter(date -> !date.isBefore(period.start) && date.isBefore(period.end)).count();
+        long previous = values.stream().map(dateGetter).map(this::toInstant).filter(java.util.Objects::nonNull)
+                .filter(date -> !date.isBefore(period.previousStart) && date.isBefore(period.start)).count();
+        if (previous == 0) return current == 0 ? 0 : 100;
+        return Math.round((current - previous) * 1000.0 / previous) / 10.0;
+    }
+
+    private void incrementHour(Map<Integer, Long> activity, Object value) {
+        Instant instant = toInstant(value);
+        if (instant != null) {
+            int hour = instant.atZone(zoneId).getHour();
+            activity.merge(hour, 1L, Long::sum);
+        }
+    }
+
+    private Instant toInstant(Object value) {
+        if (value instanceof Date date) return date.toInstant();
+        if (value instanceof LocalDateTime dateTime) return dateTime.atZone(zoneId).toInstant();
+        return null;
+    }
+
+    private int safeInt(Integer value) {
+        return value == null ? 0 : value;
+    }
+
+    private String blankToUnknown(String value) {
+        return value == null || value.isBlank() ? "未填写" : value;
+    }
+
+    private String csv(String value) {
+        return '"' + value.replace("\"", "\"\"") + '"';
+    }
+
+    private record Period(Instant previousStart, Instant start, Instant end) {
+        static Period parse(String startValue, String endValue, ZoneId zoneId) {
+            Instant end = parseInstant(endValue, zoneId, Instant.now());
+            Instant start = parseInstant(startValue, zoneId, end.minusSeconds(30 * 24 * 3600L));
+            if (!start.isBefore(end)) {
+                start = end.minusSeconds(30 * 24 * 3600L);
+            }
+            long duration = java.time.Duration.between(start, end).getSeconds();
+            return new Period(start.minusSeconds(duration), start, end);
+        }
+
+        private static Instant parseInstant(String value, ZoneId zoneId, Instant defaultValue) {
+            if (value == null || value.isBlank()) return defaultValue;
+            try {
+                return Instant.parse(value);
+            } catch (DateTimeParseException ignored) {
+                try {
+                    return LocalDate.parse(value).atStartOfDay(zoneId).toInstant();
+                } catch (DateTimeParseException ignoredAgain) {
+                    return defaultValue;
+                }
+            }
+        }
     }
 }

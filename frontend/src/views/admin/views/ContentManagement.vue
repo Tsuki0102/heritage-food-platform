@@ -355,9 +355,12 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { createStore, deleteStore, getStoreList, updateStore } from '../../../api/storeApi'
 import { deletePost, getPostById, getPostList, updatePost } from '../../../api/communityApi'
 import { deleteFood, getFoodList, updateFood } from '../../../api/foodApi'
+import { createProduct, deleteProduct, getProductCategories, getProductList, updateProduct } from '../../../api/productApi'
 import type { Store } from '../../../types/store'
+import type { Product } from '../../../types/product'
 
-type ContentTab = 'foods' | 'stores' | 'community'
+type ContentTab = 'products' | 'foods' | 'stores' | 'community'
+type ProductRecord = Product
 
 interface PageResult<T> {
   records: T[]
@@ -602,7 +605,7 @@ function assignCommunityForm(record?: CommunityPostRecord) {
 
 async function loadProductCategories() {
   try {
-    productCategories.value = await getProductCategories()
+    productCategories.value = (await getProductCategories()).map(category => category.name)
   } catch (error) {
     ElMessage.error('加载商品分类失败')
   }

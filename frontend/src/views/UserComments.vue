@@ -118,7 +118,7 @@ const userComments = computed(() => {
             content: comment.content,
             mediaPath: post.mediaPath,
             createTime: comment.createTime,
-            likeCount: comment.likeCount,
+            likeCount: comment.likeCount ?? 0,
             avatar: comment.avatar,
             nickname: comment.nickname,
             postId: post.id,
@@ -147,7 +147,7 @@ const formatTime = (dateStr: string) => {
 
 const deleteComment = (postId: number, commentId: number) => {
   if (confirm('确定要删除这个评价吗？')) {
-    communityStore.deleteComment(postId, commentId, userStore.user?.id || 1)
+    communityStore.deleteComment(postId, commentId)
     alert('删除成功')
   }
 }

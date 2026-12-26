@@ -391,7 +391,7 @@ export const useCommunityStore = defineStore('community', {
 
         loadUserInteractions(): void {
             try {
-                const userInteractions = Storage.get(STORAGE_KEYS.COMMUNITY_DATA)
+                const userInteractions = Storage.get<{ likes?: any[]; comments?: any[] }>(STORAGE_KEYS.COMMUNITY_DATA)
                 if (userInteractions) {
                     // 恢复点赞状态
                     if (userInteractions.likes) {

@@ -3,6 +3,14 @@ export interface User {
   nickname: string
   phone: string
   avatar?: string
+  region?: string
+  tasteTags?: string
+  isAdmin?: number
+  roles?: string[]
+  password?: string
+  gender?: number
+  status?: number
+  registerTime?: string
 }
 
 export interface Comment {
@@ -30,7 +38,7 @@ export interface Food {
   averageScore: number
   collectionCount: number
   viewCount: number
-  comments: Comment[]
+  comments?: Comment[]
 }
 
 export interface StoreFood {
@@ -63,7 +71,7 @@ export interface Store {
   latitude: number
   foods: StoreFood[]
   activities: Activity[]
-  comments: Comment[]
+  comments?: Comment[]
   images?: string[]
 }
 
@@ -97,8 +105,8 @@ export interface HistoryRecord {
   name: string
   desc: string
   image: string
-  time: string
-  type: 'food' | 'store'
+  time?: string
+  type?: 'food' | 'store'
 }
 
 export interface HistoryDay {

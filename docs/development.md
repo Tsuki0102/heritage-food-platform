@@ -1,88 +1,77 @@
-# 开发指南
+# v2.0 开发指南
 
-> 面向二次开发者:工程约定、常见任务的实现路径、已知技术债与改进计划。
+## 1. 本地工作流
 
-## 1. 本地开发工作流
+1. 按 [deployment.md](deployment.md) 准备 JDK 21、Node 22、Maven 和 MySQL 8。
+2. 后端运行 `mvn spring-boot:run`，前端运行 `npm run dev`。
+3. 提交前执行 `mvn test`、`npm run build`、`npm test`。
+4. 数据库结构变更同步到 `sql/feiyi_food_platform.sql`；不要只依赖启动时自动建表。
+5. 真实密钥只放环境变量或被 Git 忽略的 `application-local.yml`。
 
-1. 按照前提清单准备好 [deployment.md](deployment.md) 中的环境;
-2. 后端 `mvn spring-boot:run`(或 IDE 运行 `Application`),前端 `npm run dev`;
-3. 前端改动即时热更新;后端改动需重启(未引入 devtools);
-4. 修改数据库结构后,同步更新 [sql/feiyi_food_platform.sql](sql/feiyi_food_platform.sql)(项目无迁移工具,SQL 文件即 schema 的唯一事实来源)。
+## 2. 核心代码导航
 
-## 2. 工程结构速查
-
-详细模块划分见 [architecture.md](architecture.md),这里列出二次开发最常触碰的位置:
-
-| 想改什么 | 去哪里 |
+| 需求 | 入口 |
 |---|---|
-| 新增/修改接口 | 后端 `api/XxxController` + `service/impl/XxxServiceImpl`(+ 必要时 `dao`、`resources/mapper/*.xml`) |
-| 新增表 | `sql/feiyi_food_platform.sql` + `model/` 实体 + `dao/` Mapper;商家域表可挂到 `MerchantSchemaInitializer` 自动建表 |
-| 新增用户端页面 | `views/` 新建 `.vue` + `router/index.ts` 注册路由(需要登录则加 `meta: { requiresAuth: true }`) |
-| 新增管理端页面 | `views/admin/` + `AdminLayout` 子路由 + `stores/admin/` 对应 store |
-| 调整主题样式 | `themeStore`(light/dark/eye-care)+ 各组件中 `data-theme` 相关样式 |
-| 前端请求封装 | `api/index.ts`(Axios 实例,响应拦截器已剥壳返回 `data`)+ 各领域 API 模块 |
+| 调整验证码/登录/刷新 | `backend/.../auth/` |
+| 调整 JWT 和认证过滤器 | `backend/.../security/` |
+| 调整角色保护/CORS | `config/SecurityConfig.java`、`config/CorsConfig.java` |
+| 调整混合检索 | `knowledge/HybridRetriever.java` |
+| 调整回答与降级策略 | `knowledge/KnowledgeService.java`、`service/llm/HeritageLlmClient.java` |
+| 调整图谱节点/边 | `knowledge/KnowledgeGraphService.java` |
+| 调整推荐信号/MMR | `recommendation/RecommendationService.java` |
+| 智能页面 | `frontend/src/views/DiscoverView.vue` |
+| 图谱交互 | `frontend/src/components/KnowledgeGraph.vue` |
+| 会话刷新 | `frontend/src/api/index.ts`、`stores/userStore.ts` |
+| 管理端真实统计 | `service/impl/StatisticsServiceImpl.java`、`stores/admin/statisticsStore.ts` |
 
-## 3. 约定与注意事项
+## 3. 后端约定
 
-### 3.1 后端
+- 新控制器使用构造器注入和 Jakarta Validation；业务错误抛 `ApiException`，不要向客户端返回堆栈。
+- 新管理/商家接口放在对应 `/api/admin`、`/api/merchant` 前缀下，由 Security 角色链保护。
+- 用户身份从 `@AuthenticationPrincipal AuthPrincipal` 获取，禁止恢复 `X-User-Id` 信任。
+- 新功能优先返回明确 DTO；旧实体直接返回的模式逐步迁移，避免一次大范围不兼容重写。
+- 所有 AI 输出必须保留来源和生成模式，模型不可用时明确降级。
+- 统计必须来自数据库聚合，禁止为了“好看”补随机数或强制夹到预设区间。
 
-- **响应结构**:项目未使用统一 `Result<T>` 包装——Controller 直接返回实体 / `Page` / `Map`。新代码建议保持现状或一次性统一,不要混搭第三种风格。
-- **异常**:`GlobalExceptionHandler` 兜底所有异常返回 500 JSON;业务错误目前也走异常通道,前端按 HTTP 状态判断。
-- **实体映射**:MyBatis-Plus 注解驱动,驼峰自动映射;交易域实体对应 `created_at` 系列字段,其余对应 `create_time` 系列(见 [database.md §4](database.md))。
-- **分页**:使用 MyBatis-Plus 分页插件,Controller 手动接 `page/size` 参数;注意美食列表参数名为 `heritage_level`(下划线)。
+## 4. 前端约定
 
-### 3.2 前端
+- `api/index.ts` 响应拦截器已返回业务数据，调用方不要再取 `.data`。
+- 新请求模块给 `api.get/post` 标注返回类型；组件事件使用 `Event` 并正确收窄 `target`。
+- 路由鉴权使用返回值的 Vue Router 守卫，管理员判断读取后端 `roles`。
+- `strict` 保持开启。历史未使用变量检查暂关闭，新增代码不要继续增加 `any`。
+- 图片路径统一使用 `resolveAvatarUrl`，不要硬编码后端主机地址。
+- 新智能模块需要同时展示“结果”和“依据”：来源、理由、信号或降级状态。
 
-- **TypeScript**:工程为 TS,但部分历史代码类型标注较松(`any`),新代码建议补全类型;
-- **请求**:`api/index.ts` 的响应拦截器返回 `response.data`,因此 `await api.get(...)` 拿到的直接是业务数据,不要再 `.data`;
-- **图片路径**:统一用 `src/utils/index.ts` 的 `resolveAvatarUrl()` 解析,兼容 `http(s)://`、`/uploads/`、`/file/`、`/images/` 前缀与裸文件名四种形态,**不要在前端代码里硬编码后端主机地址**;
-- **登录态**:`userStore` + localStorage;路由守卫用 `meta.requiresAuth` / `meta.requiresAdmin`。
+## 5. 测试策略
 
-## 4. 常见任务示例
+### 后端
 
-### 4.1 新增一个后端接口
+- 检索：中文 n-gram、完整菜名、空查询、工艺/历史/食材意图。
+- 推荐：显式偏好、空知识库、默认参数、六维信号和理由完整性。
+- 认证：JWT 类型隔离、非法 token、刷新旋转、撤销、过期与重放。
+- 数据库：刷新令牌测试使用 H2 MySQL 模式，不依赖开发者本机数据。
 
-```java
-// api/AnnouncementController.java
-@RestController
-@RequestMapping("/api/announcement")
-public class AnnouncementController {
-    @Autowired
-    private AnnouncementService announcementService;
+### 前端
 
-    @GetMapping("/list")
-    public List<Announcement> list() {
-        return announcementService.list();
-    }
-}
-```
+- `vue-tsc --noEmit` 必须通过。
+- 核心纯函数使用 Vitest；页面变更至少进行一次真实浏览器交互验证。
+- 生产构建不能只运行 `vite build` 而跳过类型检查。
 
-实体为普通 POJO + MyBatis-Plus 注解(参考 `model/Food`),Mapper 继承 `BaseMapper<Announcement>`,即可获得 MyBatis-Plus 的 CRUD 能力。
+## 6. 后续迭代优先级
 
-### 4.2 激活接口级权限(预留能力)
-
-后端已有完整 RBAC 骨架,给管理端接口加注解即可启用拦截:
-
-```java
-@PutMapping("/status")
-@RequirePermission(value = "商家管理", permissionKey = "admin:merchant:audit")
-public ... review(...) { ... }
-```
-
-注意 `PermissionInterceptor` 需要从请求头 `X-User-Id` 获取身份,前端需在 axios 请求拦截器中带上该头。
-
-## 5. 已知技术债与改进计划
-
-按优先级排序,供后续迭代参考:
-
-| 优先级 | 事项 | 说明 |
+| 优先级 | 事项 | 目标 |
 |---|---|---|
-| 🔴 高 | 真实登录鉴权 | 后端补登录/登出接口 + 密码校验(BCrypt)+ JWT;前端替换 `test-token` 与"手机号即身份"规则;`tb_user.password` 已有字段 |
-| 🔴 高 | 接口鉴权落地 | 为 `/api/admin/**` 标注 `@RequirePermission`,前端携带用户身份头 |
-| 🟡 中 | 统一响应与错误码 | 引入 `Result<T>`(code/message/data),改造前端判断逻辑 |
-| 🟡 中 | 接入真实支付 | 以微信/支付宝沙箱替换 `PaymentServiceImpl` 的本地状态机 |
-| 🟡 中 | 密码等敏感字段加密存储 | 当前 `tb_user.password` 为明文演示值 |
-| 🟢 低 | 启用或移除 ES / Redis 依赖 | 二选一:启用(引入 elasticsearch-java 新客户端、RedisTemplate)或从 pom 移除,避免"幽灵依赖" |
-| 🟢 低 | 补充单元测试 | `src/test` 目前基本为空;建议优先覆盖 Service 层(订单、支付、商家审核状态机) |
-| 🟢 低 | 时间字段命名统一 | `created_at` vs `create_time`(见 database.md) |
-| 🟢 低 | CI 与代码质量工具 | GitHub Actions + Checkstyle / ESLint,`npm run build` 中加入 `vue-tsc` 类型检查 |
+| 高 | 收紧 v1 用户域写接口 | 从认证主体获取用户并校验资源归属，移除任意 userId 操作 |
+| 高 | 接入短信与生产密钥管理 | 关闭 devCode，替换本地演示管理员策略 |
+| 高 | 数据迁移工具 | 引入 Flyway/Liquibase，替代散落自动建表 |
+| 中 | 集中式限流与验证码状态 | 支持多实例部署和共享限流 |
+| 中 | 知识资料治理 | 增加资料审核、来源 URL、版本和引用时间 |
+| 中 | 检索可替换实现 | 数据量增长后接 OpenSearch/Embedding，保留当前离线 Retriever |
+| 中 | 推荐评估 | 增加离线 Recall/NDCG、多样性及覆盖率指标，再考虑学习排序 |
+| 低 | 清理历史前端模拟交互 | 将社区 localStorage 交互逐步迁移到后端 |
+
+## 7. 提交规范建议
+
+- `feat:` 新能力，`fix:` 缺陷修复，`refactor:` 重构，`test:` 测试，`docs:` 文档。
+- 一个提交聚焦一个可验证主题，不提交 `target/`、`dist/`、`node_modules/`、本地上传和私密配置。
+- 简历中的每项技术描述都应能定位到代码、测试或运行结果。

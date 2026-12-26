@@ -13,7 +13,9 @@ export enum LogCategory {
   NETWORK = 'Network',
   STORAGE = 'Storage',
   VALIDATION = 'Validation',
-  UI = 'UI'
+  UI = 'UI',
+  ADMIN = 'Admin',
+  MERCHANT = 'Merchant'
 }
 
 interface LogEntry {
@@ -118,9 +120,9 @@ class Logger {
   }
 
   private logToConsole(entry: LogEntry): void {
-    const prefix = `[${entry.timestamp}] [${entry.category}]`
     const levelNames = ['DEBUG', 'INFO', 'WARN', 'ERROR', 'FATAL']
     const levelName = levelNames[entry.level]
+    const prefix = `[${entry.timestamp}] [${levelName}] [${entry.category}]`
 
     switch (entry.level) {
       case LogLevel.DEBUG:

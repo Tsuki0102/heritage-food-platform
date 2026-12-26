@@ -10,7 +10,7 @@
       <div class="profile-content">
         <div class="avatar-section">
           <div class="avatar-container">
-            <img :src="userStore.userAvatar" :alt="user.nickname" class="avatar" />
+            <img :src="userStore.userAvatar" :alt="userStore.userInfo?.nickname" class="avatar" />
             <input type="file" id="avatar-upload" class="avatar-upload" @change="handleAvatarUpload" />
             <label for="avatar-upload" class="avatar-upload-btn">
               <span>更换头像</span>

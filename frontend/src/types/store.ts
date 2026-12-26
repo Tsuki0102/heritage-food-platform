@@ -8,6 +8,7 @@ export interface Store {
   openingHours?: string
   introduction: string
   score: number
+  distance?: number
   images?: string[]
   foods?: any[]
   activities?: any[]

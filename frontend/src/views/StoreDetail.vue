@@ -76,7 +76,7 @@
                     :src="`/images/${food.image}`" 
                     :alt="food.name" 
                     class="food-img"
-                    @error="(e) => e.target.src = '/images/error.png'"
+                    @error="handleImageError($event, '/images/error.png')"
                   />
                   <div class="food-info">
                     <h4>{{ food.name }}</h4>
@@ -106,7 +106,7 @@
                       :src="`/images/${comment.avatar}`" 
                       :alt="comment.nickname" 
                       class="comment-avatar"
-                      @error="(e) => e.target.src = '/images/avatar1.jpg'"
+                      @error="handleImageError($event, '/images/avatar1.jpg')"
                     />
                     <div class="comment-user">
                       <span class="nickname">{{ comment.nickname }}</span>
@@ -180,6 +180,10 @@ import Footer from '../components/Footer.vue'
 import BannerSection from '../components/BannerSection.vue'
 import { useUserDataStore } from '../stores/userDataStore'
 import { useUserStore } from '../stores/userStore'
+
+const handleImageError = (event: Event, fallback: string) => {
+  (event.target as HTMLImageElement | null)?.setAttribute('src', fallback)
+}
 
 // 配置Leaflet图标路径
 delete (L.Icon.Default.prototype as any)._getIconUrl

@@ -116,11 +116,14 @@
               </div>
             </div>
 
+            <p v-if="devCode" class="dev-code-hint">本地体验验证码：<strong>{{ devCode }}</strong>（5 分钟内有效）</p>
+
             <!-- 登录按钮 -->
-            <button class="login-btn btn-primary" @click="login">
+            <button class="login-btn btn-primary" @click="login" :disabled="userStore.isLoading">
               <span class="btn-icon">🚀</span>
-              登录 / 注册
+              {{ userStore.isLoading ? '安全登录中…' : '登录 / 注册' }}
             </button>
+            <p v-if="userStore.error" class="login-error">{{ userStore.error }}</p>
 
             <!-- 协议 -->
             <div class="agreement">
@@ -185,6 +188,7 @@ const phone = ref('')
 const code = ref('')
 const countdown = ref(0)
 const agreeTerms = ref(false)
+const devCode = ref('')
 const focusedField = ref<string | null>(null)
 let timer: any = null
 
@@ -197,15 +201,20 @@ const handleBlur = (field: string) => {
   focusedField.value = null
 }
 
-// 发送验证码
-const sendCode = () => {
-  if (!phone.value) {
-    alert('请输入手机号')
+// 发送后端限时限次验证码；开发模式返回体验码，生产模式由短信通道发送。
+const sendCode = async () => {
+  if (!/^1[3-9]\d{9}$/.test(phone.value)) {
+    alert('请输入正确的手机号')
     return
   }
-  
-  startCountdown()
-  alert('验证码已发送')
+  try {
+    const response = await userStore.requestCode(phone.value)
+    devCode.value = response.devCode ?? ''
+    if (response.devCode) code.value = response.devCode
+    startCountdown()
+  } catch {
+    alert(userStore.error)
+  }
 }
 
 // 开始倒计时
@@ -233,12 +242,10 @@ const login = async () => {
   
   const success = await userStore.login(phone.value, code.value)
   if (success) {
-    // 检查用户是否是管理员
-    if (userStore.user?.isAdmin === 1) {
+    // 管理员与商家身份完全由后端角色决定
+    if (userStore.user?.isAdmin === 1 || userStore.user?.roles?.includes('super_admin')) {
       router.push('/admin')
-    } 
-    // 检查用户是否是商家（手机号为商家测试账号）
-    else if (phone.value === '13800138003' || phone.value === '13800138005') {
+    } else if (userStore.hasMerchantRole) {
       router.push('/merchant')
     }
     // 普通用户
@@ -246,7 +253,7 @@ const login = async () => {
       router.push('/')
     }
   } else {
-    alert('登录失败，请检查验证码')
+    alert(userStore.error || '登录失败，请检查验证码')
   }
 }
 
@@ -859,5 +866,21 @@ onUnmounted(() => {
   .brand-features {
     grid-template-columns: 1fr;
   }
+}
+.dev-code-hint {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  color: #735c28;
+  background: #fff8e8;
+  border: 1px solid #ead9ae;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.login-error {
+  margin: 12px 0 0;
+  color: #b42318;
+  font-size: 13px;
+  text-align: center;
 }
 </style>

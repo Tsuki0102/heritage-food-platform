@@ -27,7 +27,7 @@
         <!-- 时间线列表 -->
         <div class="timeline-content">
           <template v-if="history.length > 0">
-            <div v-for="(item, index) in history" :key="item.id" class="timeline-group">
+            <div v-for="(item, index) in history" :key="item.date" class="timeline-group">
               <!-- 时间标签 -->
               <div class="timeline-label">
                 <div class="label-dot"></div>

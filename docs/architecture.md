@@ -1,137 +1,149 @@
-# 系统架构与模块设计
+# v2.0 系统架构
 
-> 适用版本:当前仓库 master 分支。配合 [README](../README.md)、[api.md](api.md)、[database.md](database.md) 阅读。
+## 1. 总体结构
 
-## 1. 总体架构
+项目采用前后端分离单体架构。核心升级不是引入更多“占位中间件”，而是在可离线运行的单体中补齐检索、推荐、安全和验证闭环。
 
-系统采用前后端分离的单体架构:
-
-- **前端** `frontend`:Vue 3 SPA,按角色划分为用户端 / 商家端 / 管理端三套路由与布局;
-- **后端** `backend`:Spring Boot 2.7.15 单体服务(端口 8088),RESTful 风格接口,统一 `/api` 前缀;
-- **数据库**:MySQL 8.0,单库 `feiyi_food_platform`,31 张表;
-- **外部服务**:阿里云 DashScope(通义千问 `qwen-turbo`),仅用于 AI 美食讲解。
-
-开发期前端 Vite Dev Server(3000 端口)将 `/api`、`/file` 反向代理到后端 8088,因此前端代码中不需要出现后端主机地址;生产部署时由 Nginx 承担同样的路由职责(见 [deployment.md](deployment.md))。
-
-## 2. 后端模块划分
-
-```
-com.heritage.food
-├── Application          # 启动类(已排除 Redis 自动配置)
-├── api/                 # Controller 层,17 个控制器
-├── service/             # 业务接口 + impl 实现
-├── dao/                 # MyBatis-Plus Mapper(含 resources/mapper/*.xml)
-├── model/               # 实体(与 tb_* 表一一对应)
-├── dto/                 # 数据传输对象
-├── config/              # 配置与横切组件(见下表)
-├── interceptor/         # PermissionInterceptor(RBAC)
-├── annotation/          # @RequirePermission
-└── utils/               # 工具类
+```mermaid
+flowchart LR
+  U[Vue 3 / Vite 8 SPA] -->|Bearer JWT| A[Spring Boot 4.2]
+  A --> B[认证与用户域]
+  A --> C[可信知识引擎]
+  A --> D[可解释推荐]
+  A --> E[商城/社区/商家/管理域]
+  B --> M[(MySQL 8)]
+  C --> M
+  D --> M
+  E --> M
+  C -->|可选| Q[DashScope OpenAI 兼容接口]
+  A --> P[Actuator / Prometheus]
 ```
 
-### 2.1 Controller 一览
+- 前端：`3000`，开发代理由 Vite 转发 `/api`、`/file`、`/uploads`。
+- 后端：`8088`，Java 21 + Spring Boot 4.2，启用虚拟线程。
+- 数据库：MySQL 8；刷新令牌测试使用独立 H2 内存库。
+- 可选外部服务：DashScope。没有密钥不会阻塞启动或本地检索。
 
-| Controller | 路径前缀 | 职责 |
-|---|---|---|
-| UserController | `/api/user` | 用户 CRUD、按手机号查询(登录的数据基础) |
-| FoodController | `/api/food` | 非遗美食 CRUD、筛选、评分、收藏/浏览计数 |
-| StoreController | `/api/store` | 店铺 CRUD、列表 |
-| ProductController | `/api/product` | 商城商品 CRUD、搜索、分类、热门/推荐 |
-| CartController | `/api/cart` | 购物车增删改查、清空、计数 |
-| OrderController | `/api/order` | 创建订单、列表、详情、取消、确认收货 |
-| PaymentController | `/api/payment` | 支付单创建/查询(模拟支付)、删除 |
-| CommunityController | `/api/community` | 社区帖子 CRUD、分页 |
-| FileController | `/api/file` | 图片/附件上传(UUID 重命名) |
-| AiController | `/api` | `GET /api/ai/food/explain` AI 美食讲解 |
-| MerchantController | `/api/merchant` | 商家工作台:入驻、资质、商品/内容提交、提现 |
-| AdminMerchantController | `/api/admin/merchants` | 平台侧商家全流程审核、敏感词库 |
-| RoleController | `/api/admin/roles` | 角色管理、用户授权 |
-| PermissionController | `/api/admin/permissions` | 权限管理、权限树、权限校验 |
-| SettingsController | `/api/admin/settings` | 系统参数(`tb_settings`) |
-| StatisticsController | `/api/admin/statistics` | 7 类统计聚合 + 报表导出 |
+## 2. 可信知识引擎
 
-完整接口清单见 [api.md](api.md)。
+### 2.1 文档构建
 
-### 2.2 配置与横切组件(config/)
+`KnowledgeService` 在启动后读取美食数据，并通过 Caffeine 缓存索引；每道美食生成四类文档：
 
-| 组件 | 说明 |
+| Section | 内容 |
 |---|---|
-| `SecurityConfig` | Spring Security 仅承担 CORS(全放开)与 CSRF 关闭,所有请求 `permitAll`;真正的访问控制由拦截器完成 |
-| `CorsConfig` | MVC 层 CORS 配置(与 SecurityConfig 叠加,双保险) |
-| `WebConfig` | 注册静态资源映射与权限拦截器 |
-| `MybatisPlusConfig` | 分页插件 |
-| `GlobalExceptionHandler` | `@RestControllerAdvice` 全局异常兜底,返回 500 JSON(含堆栈摘要) |
-| `MerchantRoleInitializer` | 启动时确保 `tb_role` 存在 merchant 角色 |
-| `MerchantSchemaInitializer` | 启动时自动 `CREATE TABLE IF NOT EXISTS` 商家域 10+ 张表(保证新环境可跑通) |
+| 美食档案 | 名称、地域、口味、非遗级别 |
+| 起源历史 | 历史与文化背景 |
+| 食材组成 | 主要食材/原料 |
+| 传统工艺 | 制作步骤与工艺说明 |
 
-### 2.3 静态资源与上传文件
+空内容不会进入索引。知识统计接口返回当前实际美食数、文档数和索引时间，不使用固定演示数字。
 
-| 映射 | 目录 | 用途 |
-|---|---|---|
-| `/uploads/**` | 后端 `uploads/` | 用户上传文件(头像、帖子图片等) |
-| `/file/**` | 后端 `uploads/` | 上传接口返回的直链(与 uploads 同源) |
-| `/images/**` | 前端 `public/images/` | 演示图片素材(后端侧兜底) |
+### 2.2 混合检索
 
-数据库中的演示数据大量引用 `/images/xxx.jpg` 路径,这些文件位于前端 `public/images/`(开发期由 Vite 直接提供);`/uploads/**`、`/file/**` 则由后端提供。路径解析规则统一收敛在前端 `src/utils/index.ts` 的 `resolveAvatarUrl` 中。
+`HybridRetriever` 执行以下步骤：
 
-## 3. 前端模块划分
+1. 中文文本归一化，生成单字和二字 n-gram；英文/数字按词处理。
+2. BM25 负责精确词项匹配，使用文档频率与长度归一化。
+3. 256 维 signed feature-hash 向量提供轻量模糊召回；它不是语义 Embedding。
+4. 两路结果分别排名，以 RRF 融合，避免直接相加不可比的原始分数。
+5. 命中完整美食名称时优先限定实体并加权。
+6. 识别起源、食材、工艺意图；对应知识存在时优先限定到目标 section。
+7. 返回融合相关度以及 BM25/向量原始信号，保留可观察性。
 
-```
-src/
-├── main.ts / App.vue
-├── router/index.ts        # 路由表 + 全局守卫(requiresAuth / requiresAdmin)
-├── api/index.ts           # Axios 实例(响应拦截器直接返回 response.data)
-│   └── modules            # user/food/store/product/cart/order/payment/
-│                          # merchant/community 各领域 API
-├── stores/                # Pinia:用户、购物车、订单、社区、主题、口味测试等
-│   └── admin/             # 管理端 7 个 store
-├── views/                 # 用户端 27 页 + merchant/ 5 页 + admin/ 8 页
-├── components/            # Header、FoodCard、ThemeSwitcher、TimeTimeline 等
-├── composables/           # useCommunity 等组合式函数
-├── utils/                 # Storage、logger、resolveAvatarUrl 等
-└── constants/             # 常量(含默认头像、存储键)
+### 2.3 回答生成与降级
+
+```mermaid
+flowchart TD
+  Q[用户问题] --> R[混合检索 TopK]
+  R --> K{DashScope 已配置?}
+  K -->|否| X[抽取式归纳 EXTRACTIVE_RAG]
+  K -->|是| L[仅依据站内资料生成 + 引用约束]
+  L -->|超时/异常| F[明确标记 EXTRACTIVE_RAG_FALLBACK]
+  X --> S[回答 + 来源卡片 + traceId]
+  F --> S
+  L -->|成功| G[LLM_GROUNDED_RAG + 来源卡片]
 ```
 
-### 3.1 路由与守卫
+提示词限制模型只能使用站内资料，并要求标注 `[S1]` 等来源。页面明确区分“站内检索归纳”和“大模型生成”，不会把降级结果包装成模型能力。
 
-- 用户端:`/`、`/foods`、`/food/:id`、`/stores`、`/store/:id`、`/map`、`/community`、`/shop`、`/product/:id`、`/cart`、`/order/create|payment|success`、`/user/*`、`/taste-test`、`/time-timeline`、`/merchant-apply` 等;
-- 商家端:`/merchant/{dashboard,products,content,finance,profile}`;
-- 管理端:`/admin/{dashboard,users,roles,permissions,statistics,settings,merchants,content}`;
-- 守卫:`meta.requiresAuth` 未登录跳 `/login`;`meta.requiresAdmin` 要求 `userStore.user.isAdmin === 1`,不满足跳 `/user`。
+## 3. 可解释推荐
 
-### 3.2 状态管理要点
+`RecommendationService` 使用可复现的确定性评分，而不是随机推荐：
 
-- `userStore`:登录/注册流程(见下文"认证机制"),用户与 token 持久化于 localStorage;
-- `cartStore / orderStore / paymentStore`:商城下单链路;
-- `communityStore`:帖子数据,点赞/评论交互同步 localStorage;
-- `themeStore`:light / dark / eye-care 三主题,通过 `data-theme` 属性驱动全局样式;
-- `tasteTestStore / userDataStore`:口味测试结果、收藏/浏览历史,均持久化在 localStorage;
-- `stores/admin/*`:对接管理端统计、用户、角色、权限、商家审核等接口。
+| 信号 | 数据来源/处理 |
+|---|---|
+| 显式口味偏好 | 请求偏好与收藏口味标签合并 |
+| 地域匹配 | 请求地域、用户地域与收藏地域 |
+| 收藏相似度 | 显式收藏及历史收藏的口味/地域重合 |
+| 评分置信校正 | 平均评分与评价数量的贝叶斯收缩 |
+| 站内热度 | 浏览、收藏、评价数量归一化 |
+| 探索价值 | 对低曝光内容保留发现机会 |
 
-## 4. 关键机制说明
+初排后通过 MMR 惩罚与已选项目相同的地域和口味，提升清单多样性。响应包含 `strategy`、`profileSummary`、`matchScore`、`reasons` 和 `signals`。
 
-### 4.1 认证与权限(演示实现)
+## 4. 知识图谱
 
-- **登录**:前端 `userStore.login(phone)` → `GET /api/user/phone/{phone}` 查到即登录,查不到则 `POST /api/user` 自动注册;token 为前端生成的 `test-token-*` 字符串,仅作登录态标记。
-- **身份判定**(前端规则):管理员 = 手机号 `13800138000`;商家 = 手机号 `13800138003 / 13800138005`;其余为普通用户。
-- **后端 RBAC 骨架**:`PermissionInterceptor` 拦截 `/api/admin/**`,设计上通过 `@RequirePermission` 注解 + `tb_role/tb_permission/tb_user_role/tb_role_permission` 四表校验权限,身份取自请求头 `X-User-Id`。**当前版本控制器尚未标注该注解,拦截不生效**,属于预留的完整 RBAC 骨架。
+`KnowledgeGraphService` 直接由数据库实体生成节点和边：
 
-### 4.2 支付(模拟)
+- 全景：美食、地域、风味、非遗级别。
+- 单美食聚焦：额外展开食材与工艺步骤。
+- 节点带稳定 ID、类型、权重和关联美食 ID；前端据此完成点击、搜索与问答联动。
 
-`PaymentServiceImpl` 本地生成支付单号(`PAY + 时间戳 + UUID`),写 `tb_payment`(0 待支付 / 1 成功 / 2 失败),支付成功将关联订单置为已支付。无第三方支付 SDK 与异步回调。
+## 5. 认证与授权
 
-### 4.3 AI 美食讲解
+### 5.1 登录
 
-`AiServiceImpl` 通过 OkHttp 调用 DashScope 文本生成接口,模型 `qwen-turbo`,系统提示词要求以"非遗美食专家"身份按 **①起源历史 ②制作工艺 ③文化价值 ④传承故事** 四段输出(500 字内)。API Key 通过配置注入,支持环境变量 `DASHSCOPE_API_KEY`(见 [deployment.md](deployment.md))。
+1. `POST /api/auth/code` 创建一次性验证码，保存有效期、冷却时间与错误次数状态。
+2. `POST /api/auth/login` 校验验证码和用户状态，读取启用角色。
+3. 返回短周期 access token 与长周期 refresh token。
+4. access token 包含用户 ID、手机号、角色和 `tokenType=access`。
 
-### 4.4 统计与可视化
+### 5.2 刷新与撤销
 
-`StatisticsController` 提供 7 类聚合:总览、用户趋势、美食品类分布、用户地域分布、活跃度、热门美食 Top、报表导出;管理端 Dashboard 与统计页用 Chart.js 渲染,导出接口返回文件字节流。
+- refresh token 的原文只在响应和客户端会话中出现，数据库保存 SHA-256 哈希。
+- 刷新采用“查旧令牌 → 撤销旧令牌 → 保存新哈希”的旋转事务。
+- 已撤销、过期或不存在的令牌均返回 401。
+- 退出登录撤销当前 refresh token。
+- `JwtService` 使用 Nimbus 编解码，并校验 issuer 和 tokenType。
 
-### 4.5 预留扩展(当前未启用)
+### 5.3 请求处理顺序
 
-| 组件 | 现状 | 说明 |
-|---|---|---|
-| Elasticsearch | pom 已引入 7.17.10 客户端,代码未使用 | 搜索现为 MySQL `LIKE`/条件查询;如需启用建议升级到更新的客户端并重建索引方案 |
-| Redis | 自动配置已在启动类排除，配置已移除 | 可用于缓存、验证码、热点数据；pom 依赖已预留，启用时恢复配置即可 |
-| RBAC 注解 | 拦截器与注解已就绪,未标注 | 补齐注解即可激活接口级权限控制 |
+```text
+TraceIdFilter
+  → JwtAuthenticationFilter
+  → SecurityConfig 角色规则
+  → PermissionInterceptor（管理端权限注解）
+  → Controller
+```
+
+`SecurityConfig` 先匹配 `/api/admin/**` 和 `/api/merchant/**`，再开放普通 GET，避免宽泛规则抢先放行。身份来自 `SecurityContext` 中的 `AuthPrincipal`，不信任客户端传入的 `X-User-Id`。
+
+> v1 的部分用户域写接口仍保留旧参数风格，不能据此宣称整个平台已完成零信任改造。后续需按资源归属逐个收紧。
+
+## 6. 前端会话与智能页面
+
+- `api/index.ts`：Bearer 注入、401 单航班刷新、原请求重试、失败清理会话。
+- `userStore`：保存 access/refresh token 与后端角色，不再启动时清空用户，也不再接受 `test-token-*`。
+- 路由守卫使用服务端角色，采用 Vue Router 返回值写法。
+- `DiscoverView.vue`：知识问答、来源卡片、图谱、推荐画像和六维信号展示。
+- `statisticsStore`：只校验格式，不修改后端数值；失败时不生成模拟数据。
+
+## 7. 横切能力
+
+| 能力 | 实现 |
+|---|---|
+| 请求追踪 | `TraceIdFilter`，响应头与业务响应均带 traceId |
+| 限流 | Caffeine 本地分钟级窗口，问答和推荐独立计数 |
+| 指标 | Actuator + Micrometer + Prometheus；问答次数与延迟 |
+| 异常 | 统一 HTTP 状态、业务 code、message、path、traceId，不返回堆栈 |
+| 数据 | MyBatis-Plus 3.5 分页插件及独立 JSqlParser 模块 |
+| 测试 | JUnit、Mockito、H2、Vitest、vue-tsc、生产构建、GitHub Actions |
+
+## 8. 已知边界
+
+- 本地 Caffeine 限流不适合多实例共享，生产应替换为集中式限流。
+- 当前知识库规模较小，本地索引是刻意选择；数据增长后可把 Retriever 接口替换为 Elasticsearch/OpenSearch 与真实 Embedding。
+- 刷新令牌表还需定期清理长期过期记录。
+- 旧库自动建表仅覆盖商家域和刷新令牌，完整环境仍建议先导入 SQL。
+- 支付仍为模拟，短信需要生产服务商，AI 回答质量取决于站内资料的完整度。

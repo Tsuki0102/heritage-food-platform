@@ -58,7 +58,7 @@
               <template #default="{ row }">
                 <div v-if="row.attachmentUrls.length" class="link-group">
                   <a v-for="(url, index) in row.attachmentUrls" :key="url" :href="url" target="_blank" rel="noreferrer">
-                    材料 {{ index + 1 }}
+                    材料 {{ Number(index) + 1 }}
                   </a>
                 </div>
                 <span v-else class="muted-text">未上传</span>
@@ -94,7 +94,7 @@
               <template #default="{ row }">
                 <div v-if="row.attachmentUrls.length" class="link-group">
                   <a v-for="(url, index) in row.attachmentUrls" :key="url" :href="url" target="_blank" rel="noreferrer">
-                    材料 {{ index + 1 }}
+                    材料 {{ Number(index) + 1 }}
                   </a>
                 </div>
                 <span v-else class="muted-text">未上传</span>
@@ -145,7 +145,7 @@
                   :model-value="row.storeName"
                   :disabled="!row.isMerchant"
                   placeholder="未设置"
-                  @change="value => handleAccountProfileChange(row.id, { storeName: value })"
+                  @change="handleAccountProfileChange(row.id, { storeName: String($event) })"
                 />
               </template>
             </el-table-column>
@@ -154,7 +154,7 @@
                 <el-select
                   :model-value="row.storeStatus"
                   :disabled="!row.isMerchant"
-                  @change="value => handleAccountProfileChange(row.id, { storeStatus: value })"
+                  @change="handleAccountProfileChange(row.id, { storeStatus: $event })"
                 >
                   <el-option label="正常" value="active" />
                   <el-option label="限流" value="limited" />
@@ -167,7 +167,7 @@
                 <el-switch
                   :model-value="row.heritageCertified"
                   :disabled="!row.isMerchant"
-                  @change="value => handleAccountProfileChange(row.id, { heritageCertified: Boolean(value) })"
+                  @change="handleAccountProfileChange(row.id, { heritageCertified: Boolean($event) })"
                 />
               </template>
             </el-table-column>
@@ -179,7 +179,7 @@
                   :min="0"
                   :max="100"
                   :step="0.5"
-                  @change="value => handleAccountProfileChange(row.id, { commissionRate: Number(value || 0) })"
+                  @change="handleAccountProfileChange(row.id, { commissionRate: Number($event || 0) })"
                 />
               </template>
             </el-table-column>

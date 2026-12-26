@@ -1,12 +1,20 @@
 export const STORAGE_KEYS = {
   USER: 'user',
   TOKEN: 'token',
+  REFRESH_TOKEN: 'refresh_token',
   COMMUNITY_DATA: 'community_data',
   COLLECTIONS: 'collections',
-  HISTORY: 'history'
+  HISTORY: 'history',
+  USER_DATA: 'userData',
+  USER_SETTINGS: 'userSettings'
 }
 
 export const DEFAULT_AVATAR = '/images/avatar1.jpg'
+
+export const DEFAULT_IMAGES = {
+  FOOD: '/images/beijing-duck.jpg',
+  STORE: '/images/beijing-duck.jpg'
+}
 
 export const COMMUNITY_TABS = {
   ALL: 'all',
@@ -34,7 +42,7 @@ export const PAGINATION = {
 }
 
 export const APP_CONFIG = {
-  NAME: '中华美食文化'
+  NAME: '华韵味脉'
 }
 
 export const ROUTES = {
@@ -47,5 +55,6 @@ export const ROUTES = {
   TASTE_TEST: '/taste-test',
   TIME_TIMELINE: '/time-timeline',
   SHOP: '/shop',
-  CART: '/cart'
+  CART: '/cart',
+  DISCOVER: '/discover'
 }

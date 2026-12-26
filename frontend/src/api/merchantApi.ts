@@ -6,23 +6,23 @@ export const submitMerchantOnboardingApplication = (payload: Record<string, unkn
   return api.post('/api/merchant/onboarding-applications', payload)
 }
 
-export const getMerchantWorkspace = () => api.get('/api/merchant/workspace')
+export const getMerchantWorkspace = (_userId?: number, _isAdmin?: boolean) => api.get('/api/merchant/workspace')
 
-export const updateMerchantProfile = (payload: Record<string, unknown>) => {
+export const updateMerchantProfile = (payload: Record<string, unknown>, _userId?: number, _isAdmin?: boolean) => {
   return api.put('/api/merchant/profile', payload)
 }
 
-export const saveMerchantProduct = (payload: Record<string, unknown>) => {
+export const saveMerchantProduct = (payload: Record<string, unknown>, _userId?: number, _isAdmin?: boolean) => {
   return api.post('/api/merchant/products', payload)
 }
 
-export const updateMerchantProductStatus = (id: number, status: string) => {
+export const updateMerchantProductStatus = (id: number, status: string, _userId?: number, _isAdmin?: boolean) => {
   return api.put(`/api/merchant/products/${id}/status`, null, {
     params: { status }
   })
 }
 
-export const saveMerchantContent = (payload: Record<string, unknown>) => {
+export const saveMerchantContent = (payload: Record<string, unknown>, _userId?: number, _isAdmin?: boolean) => {
   return api.post('/api/merchant/contents', payload)
 }
 
@@ -30,7 +30,7 @@ export const submitMerchantQualificationApplication = (payload: Record<string, u
   return api.post('/api/merchant/qualification-applications', payload)
 }
 
-export const createMerchantWithdrawal = (payload: Record<string, unknown>) => {
+export const createMerchantWithdrawal = (payload: Record<string, unknown>, _userId?: number, _isAdmin?: boolean) => {
   return api.post('/api/merchant/withdrawals', payload)
 }
 
@@ -42,7 +42,7 @@ export const updateAdminMerchantRole = (userId: number, enabled: boolean) => {
   })
 }
 
-export const updateAdminMerchantProfile = (userId: number, payload: Record<string, unknown>) => {
+export const updateAdminMerchantProfile = (userId: number, payload: object) => {
   return api.put(`/api/admin/merchants/accounts/${userId}/profile`, payload)
 }
 

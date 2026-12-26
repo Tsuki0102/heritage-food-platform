@@ -32,6 +32,7 @@ export interface OrderCreateRequest {
   receiverAddress: string
   remark?: string
   paymentMethod: string
+  items?: Array<{ productId: number; quantity: number; price?: number }>
 }
 
 export interface OrderListParams {

@@ -17,7 +17,7 @@
           :src="comment.avatar"
           alt="用户头像"
           class="comment-avatar"
-          @error="(e) => e.target.src = '/images/avatar1.jpg'"
+          @error="handleAvatarError"
         />
         <div class="comment-content">
           <div class="comment-top">
@@ -99,6 +99,10 @@ const newComment = ref('')
 const userAvatar = computed(() => {
   return userStore.userAvatar
 })
+
+const handleAvatarError = (event: Event) => {
+  (event.target as HTMLImageElement | null)?.setAttribute('src', '/images/avatar1.jpg')
+}
 
 const handleLikeComment = (commentId: number) => {
   if (!userStore.isLoggedIn) {

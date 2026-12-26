@@ -8,8 +8,11 @@ on:
 
 jobs:
   backend:
-    name: Backend · Maven compile
+    name: Backend · Java 21 tests
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK 21
@@ -18,24 +21,33 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Compile
-        working-directory: backend
-        run: mvn -B -q compile
+      - name: Run tests
+        run: mvn -B test
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jacoco
+          path: backend/target/site/jacoco/
+          if-no-files-found: ignore
 
   frontend:
-    name: Frontend · Vite build
+    name: Frontend · Typecheck, build and tests
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Node 20
+      - name: Set up Node 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
-        working-directory: frontend
         run: npm ci
-      - name: Build
-        working-directory: frontend
+      - name: Typecheck and build
         run: npm run build
+      - name: Run unit tests
+        run: npm test

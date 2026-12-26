@@ -1,46 +1,68 @@
-import axios from 'axios';
+import axios, { type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
+import { Storage } from '../utils/storage'
+import { STORAGE_KEYS } from '../constants'
 
-// 创建Axios实例
-const api = axios.create({
+const http = axios.create({
   baseURL: '',
-  timeout: 30000,
-  headers: {
-    'Content-Type': 'application/json'
-  }
-});
+  timeout: 40000,
+  headers: { 'Content-Type': 'application/json' }
+})
 
-// 请求拦截器
-api.interceptors.request.use(
-  config => {
-    console.log(`[API请求] ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`, config.params || '');
-    return config;
-  },
-  error => {
-    console.error('[API请求错误]:', error);
-    return Promise.reject(error);
+http.interceptors.request.use(config => {
+  const token = Storage.get<string>(STORAGE_KEYS.TOKEN, '')
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
   }
-);
+  return config
+})
 
-// 响应拦截器
-api.interceptors.response.use(
-  response => {
-    console.log(`[API响应] ${response.config.url}:`, response.status);
-    return response.data;
-  },
-  error => {
-    if (error.code === 'ECONNABORTED') {
-      console.error('[API超时] 请求超时，请检查网络连接或后端服务是否正常运行');
-      console.error('[API超时] 目标地址:', error.config?.baseURL + error.config?.url);
-    } else if (error.response) {
-      console.error(`[API错误] ${error.response.status}:`, error.response.data);
-    } else if (error.request) {
-      console.error('[API无响应] 服务器无响应，请确认后端服务已启动');
-      console.error('[API无响应] 代理目标: http://localhost:8088');
-    } else {
-      console.error('[API异常]:', error.message);
+let refreshPromise: Promise<string> | null = null
+
+async function refreshAccessToken(): Promise<string> {
+  const refreshToken = Storage.get<string>(STORAGE_KEYS.REFRESH_TOKEN, '')
+  if (!refreshToken) throw new Error('No refresh token')
+  const response = await axios.post('/api/auth/refresh', { refreshToken }, { timeout: 15000 })
+  const session = response.data
+  Storage.set(STORAGE_KEYS.TOKEN, session.accessToken)
+  Storage.set(STORAGE_KEYS.REFRESH_TOKEN, session.refreshToken)
+  Storage.set(STORAGE_KEYS.USER, session.user)
+  return session.accessToken
+}
+
+http.interceptors.response.use(
+  response => response.data,
+  async error => {
+    const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined
+    const isAuthRequest = originalRequest?.url?.startsWith('/api/auth/')
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isAuthRequest) {
+      originalRequest._retry = true
+      try {
+        refreshPromise ??= refreshAccessToken().finally(() => { refreshPromise = null })
+        const token = await refreshPromise
+        originalRequest.headers.Authorization = `Bearer ${token}`
+        return api(originalRequest)
+      } catch (refreshError) {
+        Storage.remove(STORAGE_KEYS.TOKEN)
+        Storage.remove(STORAGE_KEYS.REFRESH_TOKEN)
+        Storage.remove(STORAGE_KEYS.USER)
+        return Promise.reject(refreshError)
+      }
     }
-    return Promise.reject(error);
+    if (import.meta.env.DEV) {
+      console.warn(`[API] ${originalRequest?.method?.toUpperCase()} ${originalRequest?.url}`, error.response?.data ?? error.message)
+    }
+    return Promise.reject(error)
   }
-);
+)
 
-export default api;
+interface ApiClient {
+  <T = unknown>(config: AxiosRequestConfig): Promise<T>
+  get<T = any>(url: string, config?: AxiosRequestConfig): Promise<T>
+  delete<T = any>(url: string, config?: AxiosRequestConfig): Promise<T>
+  post<T = any>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T>
+  put<T = any>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T>
+  patch<T = any>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T>
+}
+
+const api = http as unknown as ApiClient
+export default api

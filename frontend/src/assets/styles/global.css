@@ -413,19 +413,19 @@ body {
 }
 
 /* 对话框美化 */
-.admin-dialog-wrapper :deep(.el-dialog) {
+.admin-dialog-wrapper .el-dialog {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   border: 1px solid var(--border-gold);
   overflow: hidden;
 }
-.admin-dialog-wrapper :deep(.el-dialog__header) {
+.admin-dialog-wrapper .el-dialog__header {
   background: linear-gradient(135deg, rgba(200,22,29,0.05), rgba(212,175,55,0.05));
   padding: 20px 24px;
   border-bottom: 1px solid var(--border-gold);
   margin-right: 0;
 }
-.admin-dialog-wrapper :deep(.el-dialog__title) {
+.admin-dialog-wrapper .el-dialog__title {
   font-weight: 700;
   color: var(--admin-text-primary);
   font-size: 18px;
@@ -433,20 +433,20 @@ body {
 }
 
 /* 表单美化 */
-.admin-form-wrapper :deep(.el-form-item__label) {
+.admin-form-wrapper .el-form-item__label {
   font-weight: 600;
   color: var(--admin-text-secondary);
   letter-spacing: 0.5px;
 }
-.admin-form-wrapper :deep(.el-input__wrapper),
-.admin-form-wrapper :deep(.el-select .el-input__wrapper) {
+.admin-form-wrapper .el-input__wrapper,
+.admin-form-wrapper .el-select .el-input__wrapper {
   border-radius: var(--radius-sm);
   border: 2px solid var(--admin-border);
   transition: all 0.3s ease;
   box-shadow: none;
 }
-.admin-form-wrapper :deep(.el-input__wrapper:focus-within),
-.admin-form-wrapper :deep(.el-select .el-input__wrapper:focus-within) {
+.admin-form-wrapper .el-input__wrapper:focus-within,
+.admin-form-wrapper .el-select .el-input__wrapper:focus-within {
   border-color: var(--primary-color);
   box-shadow: 0 0 0 3px rgba(200, 22, 29, 0.1);
 }
@@ -903,7 +903,7 @@ body {
     justify-content: center;
   }
 
-  .admin-table-wrapper :deep(.el-table) {
+  .admin-table-wrapper .el-table {
     font-size: 13px;
   }
 }

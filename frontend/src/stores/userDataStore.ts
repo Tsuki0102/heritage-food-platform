@@ -13,9 +13,16 @@ const DEFAULT_USER_DATA: UserData = {
 }
 
 export const useUserDataStore = defineStore('userData', {
-  state: () => ({
-    ...Storage.get<UserData>(STORAGE_KEYS.USER_DATA, DEFAULT_USER_DATA)
-  }),
+  state: (): UserData => {
+    const stored = Storage.get<UserData>(STORAGE_KEYS.USER_DATA, DEFAULT_USER_DATA)
+    return {
+      collections: {
+        foods: stored?.collections?.foods ?? [],
+        stores: stored?.collections?.stores ?? []
+      },
+      history: stored?.history ?? []
+    }
+  },
   
   getters: {
     getFoodCollections: (state) => state.collections.foods,

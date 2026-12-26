@@ -2,7 +2,7 @@
 
 > 数据库:`feiyi_food_platform`(MySQL 8.0+,字符集 `utf8mb4`,全部 InnoDB)。
 > 建表脚本与演示数据:建表脚本 [sql/feiyi_food_platform.sql](../sql/feiyi_food_platform.sql)(Navicat 导出,含 `SET FOREIGN_KEY_CHECKS=0`,未使用外键约束,关联关系由应用层维护)。
-> 共 **31 张表**,全部以 `tb_` 为前缀。
+> 核心表均以 `tb_` 为前缀；v2.0 新增 `tb_auth_refresh_token`，部分运行表由启动初始化器幂等补建，实际数量以目标数据库为准。
 
 ## 1. 领域划分
 
@@ -56,7 +56,7 @@ erDiagram
 | 字段 | 类型 | 备注 |
 |---|---|---|
 | nickname | varchar(50) | 昵称 |
-| password | varchar(100) | 密码(演示版,前端注册时写默认值,后端未校验) |
+| password | varchar(100) | 历史演示字段；v2 验证码/JWT 登录不校验此字段 |
 | phone | varchar(20) | 手机号,登录标识 |
 | gender | int | 0 未知 / 1 男 / 2 女 |
 | region | varchar(100) | 地区 |
@@ -75,6 +75,8 @@ erDiagram
 **tb_role_permission — 角色-权限关联**:`role_id`、`permission_id`
 
 **tb_settings — 系统参数**:`key`、`value`、`description`、`status`(1 启用/0 禁用)
+
+**tb_auth_refresh_token — 刷新令牌（v2 新增）**:`token_hash`(SHA-256，唯一)、`user_id`、`expires_at`、`revoked`、`created_at`、`revoked_at`、`replaced_by_hash`。数据库不保存令牌原文；旋转时撤销旧记录并关联新哈希。
 
 ### 3.2 非遗美食内容
 

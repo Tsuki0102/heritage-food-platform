@@ -1,198 +1,200 @@
-# 华韵味脉 · 非遗美食平台
+# 华韵味脉 · 非遗美食文化数字平台
 
-> 探索中华非遗美食的综合性平台:非遗美食百科、店铺地图、社区分享、在线商城,以及商家工作台与平台管理端。
-> 本项目曾参加中国大学生计算机设计大赛(作品编号 2026029142),现作为个人项目持续维护。
+> Heritage Food Platform v2.0 — 可信非遗知识引擎 + 可解释个性化寻味
 
-## ✨ 功能总览
+![CI](https://github.com/Tsuki0102/heritage-food-platform/actions/workflows/ci.yml/badge.svg)
+![Java](https://img.shields.io/badge/Java-21-2f6f4e)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2.1-6db33f)
+![Vue](https://img.shields.io/badge/Vue-3.5-42b883)
+![Vite](https://img.shields.io/badge/Vite-8-646cff)
+![License](https://img.shields.io/badge/License-MIT-a83232)
 
-平台分为**用户端、商家端、管理端**三部分,共 40+ 个页面:
+在原有百科、地图、社区、商城、商家端和管理端之上，v2.0 将项目从“页面丰富的参赛 Demo”升级为“有可信 AI 检索、有算法解释、有真实安全链路、有自动化测试的全栈作品”。
 
-**用户端**
-- 🍜 **非遗美食百科**:美食列表/详情,按地区、口味、非遗等级筛选,评分与收藏
-- 🗺️ **美食地图**:基于 Leaflet 的非遗店铺/美食点位地图,支持按地区与口味筛选
-- 🏪 **店铺浏览**:店铺列表/详情,招牌菜、店铺活动、评价展示
-- 💬 **社区分享**:美食帖/探店帖发布、点赞、评论(含图片上传)
-- 🛍️ **非遗商城**:商品浏览/搜索/推荐、购物车、下单、模拟支付、订单管理
-- 🤖 **AI 美食讲解**:详情页接入通义千问(DashScope),从起源历史、制作工艺、文化价值、传承故事四段式介绍美食
-- 🧋 **口味测试**:趣味答题生成口味画像(如"江南清鲜爱好者")
-- ⏳ **非遗时间轴**:非遗美食历史沿革可视化时间轴
-- 🌗 **三套主题**:亮色 / 暗色 / 护眼色,支持跟随系统
+![寻味智境](docs/screenshots/discover.png)
 
-**商家端**(`/merchant`)
-- 入驻申请、资质认证提交
-- 商品与内容的提交、平台审核状态跟踪
-- 财务中心:结算单查看、提现申请
-- 店铺资料维护
+## 核心亮点
 
-**管理端**(`/admin`)
-- 数据看板与统计(Chart.js:用户趋势、美食品类、用户地域、活跃度),支持报表导出
-- 用户管理、商家管理(入驻/资质/商品/内容/评价/匠人审核)
-- 结算与提现审核、敏感词库管理
-- RBAC 角色权限管理(角色、权限、授权)
-- 系统参数设置
+### 1. 可信非遗知识引擎，而不是单次 Prompt 调用
 
-## 🖼 系统预览
+- 将每道美食拆成 **美食档案、起源历史、食材组成、传统工艺** 四类知识文档；索引完全由数据库内容构建。
+- 中文单字/二字 n-gram + BM25 + 256 维 signed feature-hash 向量召回，再使用 **RRF（Reciprocal Rank Fusion）** 融合排序。
+- 识别“起源 / 食材 / 制作”问题意图，避免工艺问题被历史或食材片段抢占。
+- 回答返回 `[S1]` 来源编号、原文片段、相关度、检索策略、traceId 与延迟，可跳回完整档案。
+- 配置 DashScope 后走 OpenAI 兼容协议生成受资料约束的回答；未配置密钥时明确标记 `EXTRACTIVE_RAG`，模型异常时明确降级，不伪装成生成结果。
 
-| ![首页](docs/screenshots/home.png) | ![AI 美食讲解](docs/screenshots/food-ai.png) |
-|:---:|:---:|
-| *首页 · 国风视觉与美食推荐* | *AI 美食讲解 · 通义千问四段式介绍* |
+> 这里的“向量召回”是本地特征哈希向量，不是外部语义 Embedding 模型。该方案零外部检索服务、可离线运行，也便于单元测试与简历讲清算法过程。
 
-| ![美食地图](docs/screenshots/map.png) | ![非遗商城](docs/screenshots/shop.png) |
-|:---:|:---:|
-| *美食地图 · Leaflet 卫星图打点 22 家店铺* | *非遗商城 · 分类筛选与商品推荐* |
+### 2. 可解释个性化寻味
 
-| ![社区](docs/screenshots/community.png) | ![时光复刻](docs/screenshots/timeline.png) |
-|:---:|:---:|
-| *社区 · 美食帖/探店帖与评论互动* | *时光复刻 · 非遗美食工艺时间轴* |
+每条推荐都给出匹配度和中文理由，展示六维原始信号：
 
-| ![管理端看板](docs/screenshots/admin-dashboard.png) | ![商家工作台](docs/screenshots/merchant.png) |
-|:---:|:---:|
-| *管理端 · 数据看板与 Chart.js 可视化* | *商家端 · 经营结算与提现工作台* |
+`显式口味偏好 · 地域匹配 · 收藏相似度 · 评分置信校正 · 站内热度 · 探索价值`
 
-## 🛠 技术栈
+排序后使用 **MMR（Maximal Marginal Relevance）** 做地域/口味多样性重排，减少同类扎堆。当前实现不冒充“协同过滤”或“深度学习推荐”，没有足够行为数据时也能给出可验证、可解释的结果。
 
-| 层次 | 技术 |
-|------|------|
-| 前端 | Vue 3.4 + TypeScript + Vite 5 + Pinia + Vue Router 4 |
-| UI/可视化 | Element Plus 2.6、Leaflet 1.9(地图)、Chart.js 4(图表)、vue-lazyload |
-| 后端 | Spring Boot 2.7.15(Java 21)、Spring MVC、MyBatis-Plus 3.5.5 |
-| 数据库 | MySQL 8.0(31 张表,含演示数据) |
-| AI | 阿里云 DashScope(通义千问 qwen-turbo) |
-| 工具 | Lombok、MapStruct、OkHttp、fastjson2 |
+### 3. 可交互文化知识图谱
 
-## 🏗 系统架构
+从真实美食数据构建“美食—地域—风味—非遗级别”关系网络；聚焦单道美食时展开食材和工艺步骤。前端使用 ECharts，支持缩放、拖拽、节点点击与问答联动。
 
-```
-┌────────────────────────────────────────────────────┐
-│                浏览器(用户/商家/管理员)              │
-└──────────────────────┬─────────────────────────────┘
-                       │ HTTP
-┌──────────────────────▼─────────────────────────────┐
-│         前端 frontend                 │
-│   Vue 3 + Pinia + Vue Router(开发端口 3000)         │
-│   Vite Dev Server 代理 /api、/file → 后端 8088       │
-└──────────────────────┬─────────────────────────────┘
-                       │ REST API(JSON)
-┌──────────────────────▼─────────────────────────────┐
-│         后端 backend(端口 8088)       │
-│  Controller(17) → Service → Mapper(MyBatis-Plus)   │
-│  PermissionInterceptor(RBAC 拦截 /api/admin/**)     │
-│  GlobalExceptionHandler 统一异常兜底                 │
-└───────────┬──────────────────────────┬─────────────┘
-            │                          │
-   ┌────────▼─────────┐      ┌─────────▼──────────┐
-   │  MySQL 8.0       │      │ 阿里云 DashScope    │
-   │  feiyi_food_...  │      │ 通义千问(AI 讲解)   │
-   │  31 张表         │      └────────────────────┘
-   └──────────────────┘
-```
+### 4. 真实认证与安全边界
 
-> 仓库中的 pom 依赖里还声明了 Elasticsearch 与 Redis,当前版本未实际启用(已排除 Redis 自动配置),属于预留扩展,详见 [docs/architecture.md](docs/architecture.md)。
+- 手机验证码有效期、重发冷却、错误次数限制。
+- Spring Security + JWT access token；refresh token 仅保存 SHA-256 哈希。
+- 刷新令牌每次旋转，旧令牌立即撤销，重放返回 401；退出登录可撤销。
+- 管理端/商家端由服务端角色保护，不再信任 `X-User-Id` 或前端手机号判断。
+- 前端统一 Bearer 注入、401 刷新重试、会话持久化，清除旧版 `test-token-*` 伪造登录态。
 
-## 📁 项目结构
+### 5. 真实统计，不再“编数据”
 
-```
-heritage-food-platform/
-├── backend/                        # Spring Boot 后端(端口 8088)
-│   └── src/main/java/com/heritage/food/
-│       ├── api/                  # 17 个 REST Controller
-│       ├── service/              # 业务逻辑(含 DashScope AI、商家全流程)
-│       ├── dao/                  # MyBatis-Plus Mapper
-│       ├── model/                # 实体类
-│       ├── config/               # Security/Web/MyBatis/全局异常等配置
-│       ├── interceptor/          # RBAC 权限拦截器
-│       └── annotation/           # @RequirePermission 等自定义注解
-├── frontend/                       # Vue 3 前端(端口 3000)
-│   └── src/
-│       ├── views/                # 用户端页面(27 个)
-│       ├── views/merchant/       # 商家端(5 个)
-│       ├── views/admin/          # 管理端(8 个)
-│       ├── stores/               # Pinia 状态管理(21 个 store)
-│       ├── api/                  # Axios 封装与各领域 API
-│       ├── components/           # 公共组件
-│       └── router/               # 路由与导航守卫
-├── sql/
-│   └── feiyi_food_platform.sql   # 数据库建表 + 演示数据(31 张表)
-├── docs/                           # 项目文档(架构/API/数据库/部署/开发指南)
-│   └── screenshots/              # 系统界面截图
-└── .github/workflows/              # CI(后端编译 + 前端构建)
-```
+总览、用户趋势、地域/口味分布、社区小时活跃度和热门榜单均来自 MySQL 聚合。移除数量区间夹取、随机榜单、随机趋势及前端“合理性修正”；接口失败显示错误和空状态。CSV 导出带 UTF-8 BOM，可直接用 Excel 打开。
 
-## 🚀 快速开始
+## 技术栈
 
-### 环境要求
+| 层级 | v2.0 选型 |
+|---|---|
+| 前端 | Vue 3.5、Vite 8、TypeScript 5.9、Pinia 4、Vue Router 5、Element Plus、ECharts 6、Vitest 5 |
+| 后端 | Java 21、Spring Boot 4.2、Spring Security、OAuth2 JOSE / Nimbus JWT、虚拟线程 |
+| 数据 | MySQL 8、MyBatis-Plus 3.5、H2（认证测试） |
+| 智能模块 | 本地 BM25 + 特征哈希向量 + RRF、可选 DashScope / Qwen、MMR 多样性推荐 |
+| 工程质量 | Jakarta Validation、Actuator、Micrometer + Prometheus、Caffeine 限流、JaCoCo、GitHub Actions |
 
-| 依赖 | 版本要求 |
-|------|---------|
-| JDK | 21+ |
-| Maven | 3.6+ |
-| Node.js | 18+ |
-| MySQL | 8.0+ |
+## 快速开始
 
-> Redis / Elasticsearch **无需安装**(当前版本未启用)。
+### 环境
+
+- JDK 21+
+- Maven 3.9+
+- Node.js 22+
+- MySQL 8+
+- **无需** Redis、Elasticsearch 或 Docker
 
 ### 1. 初始化数据库
 
 ```sql
-CREATE DATABASE feiyi_food_platform DEFAULT CHARACTER SET utf8mb4;
+CREATE DATABASE feiyi_food_platform DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 ```
 
-然后导入 [sql/feiyi_food_platform.sql](sql/feiyi_food_platform.sql)(含 31 张表与演示数据,可用 Navicat 或执行 `mysql -uroot -p feiyi_food_platform < sql/feiyi_food_platform.sql`)。
+```bash
+mysql -uroot -p feiyi_food_platform < sql/feiyi_food_platform.sql
+```
 
-### 2. 启动后端(端口 8088)
+旧库升级时，刷新令牌表会在首次启动自动创建。若沿用 v1 数据库且演示账号被停用，可仅启用演示账号：
+
+```sql
+UPDATE tb_user SET status = 1 WHERE phone IN ('13800138000', '13800138002');
+UPDATE tb_user SET is_admin = 1 WHERE phone = '13800138000';
+```
+
+### 2. 启动后端
 
 ```bash
 cd backend
 mvn spring-boot:run
 ```
 
-- 数据库连接默认 `localhost:3306`,账号密码在 `src/main/resources/application.yml` 中配置,支持通过环境变量 `MYSQL_USERNAME` / `MYSQL_PASSWORD` 覆盖
-- AI 讲解功能需要在环境变量或 `application-local.yml` 中配置 DashScope API Key(见 [docs/deployment.md](docs/deployment.md)),未配置时仅 AI 讲解功能不可用,其余功能不受影响
+默认端口 `8088`，健康检查：`http://localhost:8088/actuator/health`。
 
-### 3. 启动前端(端口 3000)
+### 3. 启动前端
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-访问 http://localhost:3000(局域网内手机也可通过本机 IP 访问)。
+访问：
 
-### 4. 演示账号
+- 首页：`http://localhost:3000`
+- 寻味智境：`http://localhost:3000/discover`
+- 管理端：`http://localhost:3000/admin`
 
-登录采用手机号 + 验证码(演示版,验证码任意):
+本地体验登录时，验证码由后端返回并自动填入；生产必须关闭该行为并接入真实短信服务。
 
-| 角色 | 手机号 | 说明 |
-|------|--------|------|
-| 管理员 | `13800138000` | 进入 `/admin` 管理端 |
-| 商家 | `13800138003`、`13800138005` | 可进入 `/merchant` 商家工作台 |
-| 普通用户 | 任意其他手机号 | 首次登录自动注册 |
+| 角色 | 演示手机号 |
+|---|---|
+| 管理员 | `13800138000` |
+| 普通用户 | `13800138002` |
 
-> 当前版本为演示实现:登录态由前端维护,手机号即身份,详见 [已知说明](#%EF%B8%8F-已知说明与安全提示)。
+### 4. 可选：启用大模型回答
 
-## 📚 文档目录
+复制 `backend/src/main/resources/application-local.yml.example` 为同目录 `application-local.yml`，填入自己的 DashScope Key；该文件已被 Git 忽略。也可使用环境变量：
 
-| 文档 | 内容 |
-|------|------|
-| [docs/architecture.md](docs/architecture.md) | 系统架构与模块设计、关键流程说明 |
-| [docs/api.md](docs/api.md) | 全部 REST API 接口清单 |
-| [docs/database.md](docs/database.md) | 数据库设计(31 张表分组说明) |
-| [docs/deployment.md](docs/deployment.md) | 环境搭建、配置项、打包部署、常见问题 |
-| [docs/development.md](docs/development.md) | 开发约定、目录结构、后续改进计划 |
-| [backend/README.md](backend/README.md) | 后端模块说明 |
-| [frontend/README.md](frontend/README.md) | 前端模块说明 |
+```powershell
+$env:DASHSCOPE_API_KEY = "sk-your-key"
+```
 
-## ⚠️ 已知说明与安全提示
+不配置也能完整体验混合检索、来源引用、图谱和推荐。
 
-作为比赛演示作品,部分模块采用简化实现,使用/二次开发前请知悉:
+## 核心 API
 
-1. **登录鉴权为演示实现**:后端无登录接口与密码校验,前端通过手机号查询/自动注册完成登录,token 由前端生成;管理员/商家身份由前端手机号规则判定。正式使用需改造为真实认证(如 JWT),见 [development.md 的改进计划](docs/development.md)。
-2. **支付为本地模拟**:支付单号本地生成、支付成功仅更新本地订单/支付状态,未接入微信/支付宝等真实渠道。
-3. **Elasticsearch、Redis 未启用**:仅 pom 中预留依赖,搜索为 MySQL 条件查询。
-4. **敏感信息**:历史上的配置文件曾包含真实的 DashScope API Key 并已进入 git 历史,**建议前往阿里云百炼控制台轮换该 Key**;仓库中的密钥已外置为环境变量 / 本地配置文件。
-5. `2026029142-作品主文件夹/` 为参赛材料归档,仅作留存,不参与构建。
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/auth/code` | 发送验证码 |
+| POST | `/api/auth/login` | 登录并签发双令牌 |
+| POST | `/api/auth/refresh` | 旋转刷新令牌 |
+| POST | `/api/auth/logout` | 撤销刷新令牌 |
+| GET | `/api/auth/me` | 当前用户与角色 |
+| POST | `/api/v2/knowledge/ask` | 带来源的混合检索问答 |
+| GET | `/api/v2/knowledge/graph` | 文化知识图谱 |
+| GET | `/api/v2/knowledge/stats` | 知识索引状态 |
+| POST | `/api/v2/recommendations` | 六维可解释推荐 + MMR |
+| GET | `/api/admin/statistics/overview` | 真实统计总览（管理员） |
+| GET | `/actuator/prometheus` | Prometheus 指标 |
 
-## 📄 License
+完整接口和响应示例见 [docs/api.md](docs/api.md)。
 
-仅供学习交流使用。
+## 测试与验证
+
+```bash
+# 后端：检索、推荐、JWT、刷新令牌轮换/重放、H2 持久化
+cd backend
+mvn test
+
+# 前端：严格类型检查 + 生产构建 + Vitest
+cd frontend
+npm run build
+npm test
+```
+
+本次 v2.0 本地验收：
+
+- 后端 **10 项测试通过**，前端 **2 项测试通过**；严格类型检查和生产构建通过。
+- 使用真实 MySQL 数据验证：18 道美食构建 72 个知识分片，图谱、推荐、问答均可运行。
+- 管理接口未登录返回 401，普通用户越权返回 403，旧刷新令牌重放返回 401。
+- 浏览器实测寻味智境页面、知识问答、来源卡片、图谱联动和推荐清单。
+- CI 在 master/main 推送及 Pull Request 时自动执行同样的构建和测试。
+
+## 项目结构
+
+```text
+heritage-food-platform/
+├── backend/
+│   ├── src/main/java/com/heritage/food/
+│   │   ├── auth/             # 验证码、登录、刷新令牌旋转
+│   │   ├── security/         # JWT 编解码与认证过滤器
+│   │   ├── knowledge/        # 混合检索、RAG、知识图谱
+│   │   ├── recommendation/   # 六维推荐与 MMR
+│   │   ├── config/           # 安全、异常、追踪、跨域配置
+│   │   └── ...               # 原有用户/美食/商城/社区/商家域
+│   └── src/test/             # 核心算法与认证测试
+├── frontend/
+│   └── src/
+│       ├── views/DiscoverView.vue
+│       ├── components/KnowledgeGraph.vue
+│       ├── api/intelligenceApi.ts
+│       └── stores/           # 真实会话与真实统计
+├── docs/                     # 架构、接口、开发、部署文档
+├── sql/                      # MySQL 初始化脚本
+└── .github/workflows/ci.yml
+```
+
+## 简历表达与后续边界
+
+可直接用于简历的项目描述见 [docs/resume.md](docs/resume.md)。
+
+**诚实边界：** 当前是适合作品展示和本地部署的 v2.0。支付仍为模拟状态机；部分 v1 用户域写接口还保留旧的 `userId` 参数风格，尚未全部完成主体归属改造；生产上线前还需接入短信、限流共享存储、刷新令牌清理任务、完整迁移工具，并全面收紧旧接口。未配置模型密钥时不会声称使用了大模型。
+
+## License
+
+MIT，见 [LICENSE](LICENSE)。

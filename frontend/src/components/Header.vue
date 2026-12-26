@@ -71,6 +71,7 @@ const cartStore = useCartStore()
 
 const navItems = computed(() => [
   { path: ROUTES.HOME, label: '首页' },
+  { path: ROUTES.DISCOVER, label: '寻味智境' },
   { path: ROUTES.MAP, label: '美食地图' },
   { path: ROUTES.COMMUNITY, label: '社区' },
   { path: ROUTES.TASTE_TEST, label: '口味测试' },
@@ -85,6 +86,7 @@ const currentRoute = computed(() => route.path)
 const getNavIcon = (label: string) => {
   const iconMap: Record<string, string> = {
     '首页': '🏠',
+    '寻味智境': '✦',
     '美食地图': '🗺️',
     '社区': '💬',
     '口味测试': '🧪',

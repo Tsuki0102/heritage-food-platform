@@ -1,9 +1,13 @@
 server:
   port: 8088
+  shutdown: graceful
 
 spring:
-  # 本地私密配置（AI Key、数据库密码等真实值），文件已加入 .gitignore 不入库
-  # 模板见 application-local.yml.example，环境变量 DASHSCOPE_API_KEY / MYSQL_USERNAME / MYSQL_PASSWORD 同样有效
+  application:
+    name: heritage-food-platform
+  threads:
+    virtual:
+      enabled: true
   config:
     import: optional:classpath:application-local.yml
   web:
@@ -12,13 +16,13 @@ spring:
       cache:
         period: 0
   datasource:
-    url: jdbc:mysql://localhost:3306/feiyi_food_platform?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+    url: ${MYSQL_URL:jdbc:mysql://localhost:3306/feiyi_food_platform?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true}
     username: ${MYSQL_USERNAME:root}
     password: ${MYSQL_PASSWORD:123456}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
-      maximum-pool-size: 10
-      minimum-idle: 5
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:10}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
       connection-timeout: 30000
       idle-timeout: 600000
       max-lifetime: 1800000
@@ -26,27 +30,64 @@ spring:
 mybatis-plus:
   mapper-locations: classpath:mapper/*.xml
   type-aliases-package: com.heritage.food.model
+  configuration:
+    map-underscore-to-camel-case: true
   global-config:
     db-config:
       id-type: auto
 
-# 应用自定义路径（WebConfig 静态映射、FileController 上传目录共用）
 app:
   upload-dir: ${user.dir}/uploads
   frontend-images-dir: ${user.dir}/../frontend/public/images
+  security:
+    jwt:
+      issuer: heritage-food-platform
+      # 仅用于本地开发；生产环境必须通过 APP_JWT_SECRET 注入至少 32 字节的随机密钥。
+      secret: ${APP_JWT_SECRET:heritage-food-local-development-secret-change-in-production-2026}
+      access-ttl-seconds: ${JWT_ACCESS_TTL_SECONDS:7200}
+      refresh-ttl-seconds: ${JWT_REFRESH_TTL_SECONDS:2592000}
+    cors:
+      allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
+  auth:
+    admin-phone: ${DEMO_ADMIN_PHONE:13800138000}
+    code-ttl-seconds: 300
+    code-resend-cooldown-seconds: 10
+    # 本地演示把验证码返回给前端；生产必须设为 false 并接入短信服务。
+    expose-dev-code: ${AUTH_EXPOSE_DEV_CODE:true}
 
 file:
   upload:
     path: ${app.upload-dir}
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: 华韵味脉 · 非遗美食平台
+    version: 2.0.0
+    capabilities: trusted-rag,knowledge-graph,explainable-recommendation,jwt-rbac
+
 logging:
   level:
-    com.heritage.food: debug
-    org.springframework.jdbc: debug
-    org.mybatis: debug
+    com.heritage.food: info
+    org.springframework.jdbc: warn
+    org.mybatis: warn
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%X{traceId}] --- [%15.15t] %-40.40logger{39} : %m%n"
 
-# 通义千问（AI 美食讲解）。api-key 优先级：环境变量 DASHSCOPE_API_KEY > application-local.yml
-# 未配置时仅 AI 讲解不可用，其余功能不受影响
+# OpenAI 兼容协议；不配置 Key 时自动降级为明确标注的站内检索归纳。
 dashscope:
   api-key: ${DASHSCOPE_API_KEY:}
-  model: ${DASHSCOPE_MODEL:qwen-turbo}
+  model: ${DASHSCOPE_MODEL:qwen-plus}
+  base-url: ${DASHSCOPE_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}

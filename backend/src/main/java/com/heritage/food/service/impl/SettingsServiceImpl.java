@@ -3,7 +3,6 @@ package com.heritage.food.service.impl;
 import com.heritage.food.dao.SettingsMapper;
 import com.heritage.food.model.Settings;
 import com.heritage.food.service.SettingsService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.util.HashMap;
@@ -15,9 +14,6 @@ public class SettingsServiceImpl implements SettingsService {
     
     @Autowired
     private SettingsMapper settingsMapper;
-    
-    @Autowired
-    private ObjectMapper objectMapper;
     
     @Override
     public Map<String, Object> getSettings() {

@@ -3,7 +3,7 @@ package com.heritage.food.config;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
 
 @Component
 public class MerchantSchemaInitializer {

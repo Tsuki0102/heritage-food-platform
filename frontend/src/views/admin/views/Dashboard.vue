@@ -178,7 +178,7 @@ const isRefreshing = ref(false)
 
 const statsCards = computed(() => [
   {
-    key: 'userCount',
+    key: 'userCount' as const,
     label: '用户总数',
     icon: '👥',
     color: '#c8161d',
@@ -190,7 +190,7 @@ const statsCards = computed(() => [
     suffix: ''
   },
   {
-    key: 'foodCount',
+    key: 'foodCount' as const,
     label: '美食总数',
     icon: '🍜',
     color: '#d4af37',
@@ -202,7 +202,7 @@ const statsCards = computed(() => [
     suffix: '道'
   },
   {
-    key: 'storeCount',
+    key: 'storeCount' as const,
     label: '店铺总数',
     icon: '🏪',
     color: '#52c41a',
@@ -214,7 +214,7 @@ const statsCards = computed(() => [
     suffix: '家'
   },
   {
-    key: 'postCount',
+    key: 'postCount' as const,
     label: '社区帖子',
     icon: '💬',
     color: '#1890ff',
@@ -246,7 +246,7 @@ const handleRefresh = async () => {
   isRefreshing.value = false
 }
 
-let refreshInterval = null
+let refreshInterval: ReturnType<typeof setInterval> | null = null
 let userTrendChart: Chart | null = null
 let foodCategoryChart: Chart | null = null
 

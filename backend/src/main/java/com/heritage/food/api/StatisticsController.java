@@ -44,8 +44,12 @@ public class StatisticsController {
         return statisticsService.getTopFoods();
     }
 
-    @GetMapping("/export")
-    public byte[] exportData(@RequestParam(required = false) String startDate, @RequestParam(required = false) String endDate) {
-        return statisticsService.exportData(startDate, endDate);
+    @GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
+    public org.springframework.http.ResponseEntity<byte[]> exportData(@RequestParam(required = false) String startDate,
+                                                                       @RequestParam(required = false) String endDate) {
+        return org.springframework.http.ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=heritage-statistics.csv")
+                .body(statisticsService.exportData(startDate, endDate));
     }
 }

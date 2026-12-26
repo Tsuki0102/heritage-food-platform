@@ -10,6 +10,12 @@ const router = createRouter({
       component: () => import('../views/Home.vue')
     },
     {
+      path: '/discover',
+      name: 'discover',
+      component: () => import('../views/DiscoverView.vue'),
+      meta: { title: '寻味智境 · 可信非遗知识引擎' }
+    },
+    {
       path: '/food/:id',
       name: 'foodDetail',
       component: () => import('../views/FoodDetail.vue')
@@ -241,30 +247,19 @@ const router = createRouter({
   ]
 })
 
-router.beforeEach(async (to, from, next) => {
+router.beforeEach(async (to) => {
   const userStore = useUserStore()
 
   if (!userStore.isLoaded) {
     await userStore.loadUser()
   }
 
-  if (to.meta.requiresAuth) {
-    if (userStore.isLoggedIn) {
-      if (to.meta.requiresAdmin) {
-        if (userStore.user?.isAdmin === 1) {
-          next()
-        } else {
-          next('/user')
-        }
-      } else {
-        next()
-      }
-    } else {
-      next('/login')
-    }
-  } else {
-    next()
+  if (!to.meta.requiresAuth) return true
+  if (!userStore.isLoggedIn) return { path: '/login', query: { redirect: to.fullPath } }
+  if (to.meta.requiresAdmin && !userStore.user?.roles?.some(role => ['admin', 'super_admin'].includes(role))) {
+    return '/user'
   }
+  return true
 })
 
 export default router

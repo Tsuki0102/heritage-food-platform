@@ -1,11 +1,14 @@
 # REST API 接口文档
 
-> 后端统一前缀 `/api`,返回 JSON。除特别说明外,成功返回实体或列表,失败由 `GlobalExceptionHandler` 兜底返回 500 JSON。
-> 开发期通过 Vite 代理访问(`/api → http://localhost:8088`),生产环境由 Nginx 转发。
-> 当前版本未启用接口级鉴权,身份参数(如 `userId`)由前端显式传入。
+> 后端统一前缀 `/api`，成功时直接返回实体、列表、分页或 Map。业务异常使用对应 HTTP 状态和统一错误结构，不再一律返回 500。
+> 开发期通过 Vite 代理访问。受保护接口使用 `Authorization: Bearer <accessToken>`。
+> 管理端和商家端已启用服务端角色校验；部分 v1 用户域写接口仍待按资源归属收紧，不能将旧 `userId` 参数当作生产级授权。
 
 ## 目录
 
+- [认证](#认证-auth)
+- [可信知识引擎](#可信知识引擎-v2knowledge)
+- [可解释推荐](#可解释推荐-v2recommendations)
 - [AI 讲解](#ai-讲解)
 - [用户](#用户-user)
 - [非遗美食](#非遗美食-food)
@@ -21,6 +24,72 @@
 - [管理端:角色权限与系统](#管理端角色权限与系统)
 
 ---
+
+## 认证 `/auth`
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/auth/code` | Body `{ "phone": "13800138000" }`；创建一次性验证码 |
+| POST | `/api/auth/login` | Body `{ "phone": "13800138000", "code": "123456" }`；返回双令牌和用户角色 |
+| POST | `/api/auth/refresh` | Body `{ "refreshToken": "..." }`；旋转并返回新双令牌 |
+| POST | `/api/auth/logout` | Body 可带 `refreshToken`；撤销当前刷新令牌 |
+| GET | `/api/auth/me` | 需 Bearer；返回当前用户和启用角色 |
+
+开发配置 `auth.expose-dev-code=true` 时，验证码接口额外返回 `devCode` 供本地体验。生产必须关闭并接入短信服务。刷新令牌只以 SHA-256 哈希保存，旧令牌重放、过期或撤销均返回 401。
+
+## 可信知识引擎 `/v2/knowledge`
+
+### POST `/api/v2/knowledge/ask`
+
+```json
+{ "question": "北京烤鸭怎么制作？" }
+```
+
+响应示例（字段节选）：
+
+```json
+{
+  "answer": "【北京烤鸭 · 传统工艺】[S1] ...",
+  "generationMode": "EXTRACTIVE_RAG",
+  "retrievalMode": "HYBRID_BM25_VECTOR_RRF",
+  "grounded": true,
+  "traceId": "...",
+  "latencyMs": 2,
+  "sources": [
+    {
+      "sourceId": "food-4-process",
+      "foodId": 4,
+      "foodName": "北京烤鸭",
+      "section": "北京烤鸭 · 传统工艺",
+      "snippet": "经过宰杀、打气、烫皮、晾皮、烤制等多道工序。",
+      "url": "/food/4",
+      "relevance": 1.0
+    }
+  ]
+}
+```
+
+`generationMode` 可能为 `EXTRACTIVE_RAG`、`LLM_GROUNDED_RAG` 或 `EXTRACTIVE_RAG_FALLBACK`。页面和调用方应据此区分本地检索归纳与大模型生成。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v2/knowledge/graph?foodId={id}` | 全景图谱；传 foodId 时展开食材和工艺 |
+| GET | `/api/v2/knowledge/stats` | 实际文档数量、索引时间和检索策略 |
+
+## 可解释推荐 `/v2/recommendations`
+
+### POST `/api/v2/recommendations`
+
+```json
+{
+  "region": "四川",
+  "tastes": ["麻辣"],
+  "favoriteFoodIds": [],
+  "limit": 6
+}
+```
+
+可选 `userId` 用于合并用户资料与收藏偏好。响应包含 `strategy=PREFERENCE_CONTENT_QUALITY_POPULARITY_MMR`、`profileSummary` 和 `items`；每项包含 `matchScore`、中文 `reasons` 及六维 `signals`。
 
 ## AI 讲解
 
@@ -177,23 +246,23 @@
 | GET | `/user-region` | - | 用户地域分布 |
 | GET | `/activity` | - | 平台活跃度 |
 | GET | `/top-foods` | - | 热门美食 Top |
-| GET | `/export` | `startDate`、`endDate` 可选 | 报表导出(文件流) |
+| GET | `/export` | `startDate`、`endDate` 可选 | 带 UTF-8 BOM 的 CSV，文件名 `heritage-statistics.csv` |
 
 ---
 
 ## 备注
 
 1. **统一响应**:本项目管理端部分接口返回 `Page<T>` 或 Map 包装,用户端多数接口直接返回实体/列表,前端 Axios 拦截器已统一剥壳 `response.data`。
-2. **鉴权**:预留了 `@RequirePermission` 注解 + `PermissionInterceptor`(拦截 `/api/admin/**`),当前未在控制器上标注,详见 [architecture.md §4.1](architecture.md)。
-3. **错误响应示例**(全局异常兜底):
+2. **鉴权**:`/api/admin/**` 要求 admin/super_admin，`/api/merchant/**` 要求 merchant 或管理角色。`PermissionInterceptor` 只从认证主体获取用户，不再读取 `X-User-Id`。旧用户域接口仍需按资源归属继续改造。
+3. **错误响应示例**:
 
 ```json
 {
-  "timestamp": "2026-10-01T12:00:00.000+00:00",
-  "status": 500,
-  "error": "Internal Server Error",
-  "exception": "java.lang.RuntimeException",
-  "message": "...",
-  "stackTrace": "…(截断至 1000 字符)"
+  "timestamp": "2026-12-26T06:00:00Z",
+  "status": 401,
+  "code": "UNAUTHORIZED",
+  "message": "登录凭证无效或已过期，请重新登录",
+  "path": "/api/auth/refresh",
+  "traceId": "b73f..."
 }
 ```

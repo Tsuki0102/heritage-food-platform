@@ -128,7 +128,7 @@
 import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue'
 import axios from 'axios'
 import { useRouter } from 'vue-router'
-import L from 'leaflet'
+import L, { type Layer } from 'leaflet'
 import Header from '../components/Header.vue'
 import Footer from '../components/Footer.vue'
 import BannerSection from '../components/BannerSection.vue'
@@ -228,7 +228,7 @@ const filterStores = () => {
 const updateMapMarkers = () => {
   // 清除现有标记
   if (map) {
-    map.eachLayer(layer => {
+    map.eachLayer((layer: Layer) => {
       if (layer instanceof L.Marker) {
         map.removeLayer(layer)
       }

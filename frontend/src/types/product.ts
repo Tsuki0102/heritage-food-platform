@@ -27,7 +27,8 @@ export interface ProductListParams {
   pageSize: number
   category?: string
   keyword?: string
-  sortBy?: 'price' | 'sales' | 'rating'
+  sortBy?: 'price' | 'sales' | 'rating' | 'createdAt' | 'updatedAt'
+  status?: number
   sortOrder?: 'asc' | 'desc'
 }
 

@@ -61,7 +61,7 @@
             <div class="post-content">
               <h3>{{ post.title }}</h3>
               <p class="post-text">{{ post.content }}</p>
-              <img v-if="post.mediaPath" v-lazy="post.mediaPath" :alt="post.title" class="post-image" />
+              <img v-if="post.mediaPath" :src="post.mediaPath" loading="lazy" :alt="post.title" class="post-image" />
             </div>
 
             <div class="post-footer">
